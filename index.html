@@ -1,250 +1,102 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Куриная Ферма</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { height:100%; overflow:hidden; font-family: -apple-system, sans-serif; }
-  #app { position:relative; height:100vh; height:100dvh; display:flex; flex-direction:column; background: linear-gradient(180deg, #87ceeb 0%, #b5e7a0 40%, #7cb342 100%); overflow:hidden; color:#fff; user-select:none; touch-action:none; }
-  .topbar { display:flex; gap:6px; padding:8px 10px; z-index:20; position:relative; }
-  .res-pill { background: rgba(0,0,0,0.55); border:2px solid rgba(255,255,255,0.2); border-radius:20px; padding:4px 10px; display:flex; align-items:center; gap:4px; font-weight:700; font-size:13px; backdrop-filter: blur(6px); }
-  .res-pill .ic { font-size:16px; }
-  .res-pill .plus { background:#4caf50; width:18px; height:18px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; margin-left:4px; cursor:pointer;}
-  .map-wrap { flex:1; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; }
-  #map { position:relative; transform: rotateX(55deg) rotateZ(-45deg); transform-style: preserve-3d; }
-  .tile { position:absolute; width:90px; height:90px; background: #7cb342; border:1px solid rgba(0,0,0,0.08); box-shadow: inset 0 0 20px rgba(0,0,0,0.05); }
-  .tile:nth-child(odd) { background:#8bc34a; }
-  .building { position:absolute; width:80px; height:80px; transform-style: preserve-3d; transform: translateZ(10px); display:flex; align-items:center; justify-content:center; cursor:pointer; transition: transform 0.12s; }
-  .building:active { transform: translateZ(10px) scale(0.95); }
-  .building .body { width:100%; height:100%; background: linear-gradient(135deg, #8d6e63, #5d4037); border-radius: 8px; box-shadow: 0 10px 0 #3e2723, 0 12px 15px rgba(0,0,0,0.4); display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; border: 2px solid #6d4c41; }
-  .building .emoji { font-size: 32px; filter: drop-shadow(0 3px 2px rgba(0,0,0,0.3)); }
-  .building .lvl { position:absolute; top:-6px; right:-6px; background:#ff9800; border:2px solid #fff; border-radius:50%; width:22px; height:22px; font-size:11px; font-weight:900; display:flex; align-items:center; justify-content:center; color:#fff; }
-  .building .status { position:absolute; bottom:-10px; background: rgba(0,0,0,0.8); padding:2px 6px; border-radius:8px; font-size:9px; font-weight:700; white-space:nowrap; }
-  .building.ready .body { box-shadow: 0 10px 0 #3e2723, 0 0 0 3px #ffd700, 0 12px 15px rgba(0,0,0,0.4); }
-  .building .progress-ring { position:absolute; bottom:-4px; left:50%; transform: translateX(-50%); width:60px; height:6px; background: rgba(0,0,0,0.5); border-radius:3px; overflow:hidden; }
-  .building .progress-ring .fill { height:100%; background: linear-gradient(90deg, #66bb6a, #43a047); transition: width 0.3s; }
-  .slot { position:absolute; width:80px; height:80px; transform: translateZ(2px); display:flex; align-items:center; justify-content:center; border: 3px dashed rgba(255,255,255,0.5); border-radius:12px; background: rgba(255,255,255,0.1); cursor:pointer; font-size:28px; color: rgba(255,255,255,0.7); }
-  .slot:active { background: rgba(255,255,255,0.25); }
-  .bottombar { display:flex; background:rgba(0,0,0,0.7); backdrop-filter: blur(10px); padding:8px; gap:6px; z-index:20; position:relative; }
-  .bottom-btn { flex:1; border:none; background:none; color:#fff; padding:8px 4px; display:flex; flex-direction:column; align-items:center; gap:3px; border-radius:10px; font-size:11px; font-weight:700; }
-  .bottom-btn .ic { font-size:22px; }
-  .modal { position:fixed; inset:0; background: rgba(0,0,0,0.7); display:none; align-items:center; justify-content:center; z-index:100; padding:20px; }
-  .modal.open { display:flex; }
-  .modal-content { background: linear-gradient(180deg, #fff8e1, #ffe0b2); color:#3e2723; border-radius:20px; padding:18px; width:100%; max-width:360px; max-height: 80vh; overflow-y:auto; border: 3px solid #8d6e63; position:relative; }
-  .modal h3 { text-align:center; margin-bottom:12px; font-size:18px; }
-  .modal .close-x { position:absolute; top:8px; right:12px; background: none; border:none; font-size:26px; color:#3e2723; font-weight:700; }
-  .card { background:#fff; border-radius:12px; padding:12px; margin-bottom:8px; display:flex; align-items:center; gap:10px; }
-  .card .icon { font-size:32px; }
-  .card .info { flex:1; }
-  .card .name { font-weight:800; font-size:14px; }
-  .card .desc { font-size:11px; color:#8d6e63; }
-  .card button { background: #4caf50; color:#fff; border:none; padding:8px 14px; border-radius:10px; font-weight:800; font-size:12px; }
-  .card button:disabled { background:#ccc; }
-  .boost-btn { width:100%; background: #ff9800; color:#fff; border:none; padding:12px; border-radius:12px; font-weight:800; font-size:14px; margin-top:8px; }
-  #toast { position:fixed; top:60px; left:50%; transform:translateX(-50%); background: rgba(0,0,0,0.9); color:#fff; padding:10px 20px; border-radius:20px; font-size:14px; font-weight:700; opacity:0; transition: opacity 0.3s; pointer-events:none; z-index:300; }
-  #toast.show { opacity:1; }
+  body { margin:0; font-family:sans-serif; background:#8bc34a; color:#fff; text-align:center; overflow:hidden; }
+  .bar { display:flex; justify-content:space-around; background:#333; padding:10px; font-weight:bold; }
+  .map { position:relative; width:100%; height:60vh; margin-top:20px; overflow:hidden; background:#7cb342; border-top:5px solid #558b2f; border-bottom:5px solid #558b2f;}
+  .coop { position:absolute; width:80px; height:80px; background:#5d4037; border:3px solid #3e2723; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:30px; cursor:pointer; box-shadow:0 5px 0 #3e2723; }
+  .coop span { font-size:12px; font-weight:bold; }
+  .menu { position:fixed; bottom:0; width:100%; display:flex; background:#333; }
+  .menu button { flex:1; padding:15px; background:none; border:none; color:#fff; font-size:14px; font-weight:bold; }
+  #modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); align-items:center; justify-content:center; }
+  .box { background:#fff; color:#333; padding:20px; border-radius:15px; width:80%; text-align:center; }
+  .box button { padding:10px 20px; margin-top:10px; border:none; background:#4caf50; color:#fff; font-size:16px; border-radius:10px; font-weight:bold; }
 </style>
 </head>
 <body>
-<div id="app">
-  <div class="topbar">
-    <div class="res-pill"><span class="ic">🪙</span><span id="coins">500</span><span class="plus" onclick="openShop()">+</span></div>
-    <div class="res-pill"><span class="ic">🥚</span><span id="eggs">0</span></div>
-    <div class="res-pill"><span class="ic">💎</span><span id="crystals">10</span><span class="plus" onclick="openPremium()">+</span></div>
+
+<div class="bar">
+  <div id="c">🪙 500</div>
+  <div id="e">🥚 0</div>
+  <div id="cr">💎 10</div>
+</div>
+
+<div class="map" id="map">
+  <!-- Курятник 1 -->
+  <div class="coop" style="top:20%; left:20%;" onclick="openModal(1)">
+    🐔<span id="lbl1">Пусто</span>
   </div>
-  <div class="map-wrap"><div id="map"></div></div>
-  <div class="bottombar">
-    <button class="bottom-btn" onclick="openBuild()"><span class="ic">🔨</span>Строить</button>
-    <button class="bottom-btn" onclick="openHens()"><span class="ic">🐔</span>Куры</button>
-    <button class="bottom-btn" onclick="openUpgrades()"><span class="ic">⬆️</span>Улучшения</button>
-    <button class="bottom-btn" onclick="openPremium()"><span class="ic">💎</span>Премиум</button>
+  <!-- Курятник 2 -->
+  <div class="coop" style="top:50%; left:60%;" onclick="openModal(2)">
+    🐔<span id="lbl2">Пусто</span>
   </div>
 </div>
 
-<div class="modal" id="buildModal"><div class="modal-content"><button class="close-x" onclick="closeModal('buildModal')">×</button><h3>🔨 Строить</h3><div id="buildList"></div></div></div>
-<div class="modal" id="hensModal"><div class="modal-content"><button class="close-x" onclick="closeModal('hensModal')">×</button><h3>🐔 Куры</h3><div id="hensList"></div></div></div>
-<div class="modal" id="upgradesModal"><div class="modal-content"><button class="close-x" onclick="closeModal('upgradesModal')">×</button><h3>⬆️ Улучшения</h3><div id="upgradesList"></div></div></div>
-<div class="modal" id="buildingModal"><div class="modal-content"><button class="close-x" onclick="closeModal('buildingModal')">×</button><h3 id="buildingTitle">🏠 Курятник</h3><div id="buildingInfo"></div></div></div>
-<div class="modal" id="premiumModal"><div class="modal-content"><button class="close-x" onclick="closeModal('premiumModal')">×</button><h3>💎 Премиум</h3><div id="premiumList"></div></div></div>
-<div class="modal" id="shopModal"><div class="modal-content"><button class="close-x" onclick="closeModal('shopModal')">×</button><h3>🪙 Монеты</h3><div id="shopList"></div></div></div>
-<div id="toast"></div>
+<div class="menu">
+  <button onclick="alert('Магазин в разработке')">🛒 Магазин</button>
+  <button onclick="alert('Улучшения в разработке')">⬆️ Улучшения</button>
+</div>
+
+<div id="modal">
+  <div class="box">
+    <h2 id="mTitle">Курятник 1</h2>
+    <p id="mText">Здесь производятся яйца.</p>
+    <button onclick="collect(1)">Собрать яйца</button>
+    <button onclick="closeModal()" style="background:#f44336;">Закрыть</button>
+  </div>
+</div>
 
 <script>
-const tg = window.Telegram?.WebApp;
-tg?.ready(); tg?.expand();
+  // Простая логика
+  let eggs = [0, 0]; 
+  let lastTime = Date.now();
 
-const BUILDINGS = {
-  coop: { name:'Курятник', emoji:'🏠', cost:100, crystalCost:0, baseProduction:5, baseCapacity:20, description:'Производит яйца' },
-  feeder: { name:'Кормушка', emoji:'🌾', cost:250, crystalCost:0, description:'+30% к скорости' },
-  well: { name:'Колодец', emoji:'💧', cost:400, crystalCost:0, description:'+20% к ёмкости' },
-  temple: { name:'Святилище', emoji:'⛩️', cost:0, crystalCost:50, description:'+15% ко всему' }
-};
-const UPGRADES = {
-  speed: { name:'Скорость', emoji:'⚡', baseCost:200, costMultiplier:2, description:'+25% к произв.' },
-  capacity: { name:'Гнёзда', emoji:'🪺', baseCost:150, costMultiplier:2, description:'+30% к ёмкости' },
-  autoSell: { name:'Авто-продажа', emoji:'💱', baseCost:400, costMultiplier:2, description:'+15% к цене' }
-};
-const GRID = 5, TILE_SIZE = 90, MAP_OFFSET = 160;
-
-let state = loadState() || createNewState();
-function createNewState() {
-  return { coins:500, eggs:0, crystals:10, buildings:[
-    { id:1, type:'coop', level:1, gx:1, gy:2, eggs:0, lastTick:Date.now() },
-    { id:2, type:'coop', level:1, gx:3, gy:1, eggs:0, lastTick:Date.now() }
-  ], upgrades:{ speed:0, capacity:0, autoSell:0 }, totalEggsProduced:0 };
-}
-function saveState() { localStorage.setItem('henFarm', JSON.stringify(state)); }
-function loadState() { try { return JSON.parse(localStorage.getItem('henFarm')); } catch { return null; } }
-
-function getSpeedMultiplier() { return 1 + state.upgrades.speed*0.25 + state.buildings.filter(b=>b.type==='feeder').length*0.3 + state.buildings.filter(b=>b.type==='temple').length*0.15; }
-function getCapacityMultiplier() { return 1 + state.upgrades.capacity*0.3 + state.buildings.filter(b=>b.type==='well').length*0.2; }
-function getSellPrice() { return Math.floor(1 * (1 + state.upgrades.autoSell*0.15)); }
-function getCoopProduction(b) { return 5 * (1 + (b.level-1)*0.5) * getSpeedMultiplier(); }
-function getCoopCapacity(b) { return Math.floor(20 * (1 + (b.level-1)*0.8) * getCapacityMultiplier()); }
-function getCoopCurrentEggs(b) { return Math.min(getCoopCapacity(b), b.eggs + (getCoopProduction(b)/3600) * (Date.now()-b.lastTick)/1000); }
-
-const $ = id => document.getElementById(id);
-function updateUI() { $('coins').textContent = Math.floor(state.coins); $('eggs').textContent = Math.floor(state.eggs); $('crystals').textContent = state.crystals; renderMap(); }
-
-function renderMap() {
-  const map = $('map'); map.innerHTML = '';
-  map.style.width = (GRID*TILE_SIZE + MAP_OFFSET*2) + 'px'; map.style.height = (GRID*TILE_SIZE + MAP_OFFSET*2) + 'px';
-  for (let y=0; y<GRID; y++) for (let x=0; x<GRID; x++) {
-    const tile = document.createElement('div'); tile.className = 'tile';
-    const p = isoPosition(x,y); tile.style.left = p.left+'px'; tile.style.top = p.top+'px'; map.appendChild(tile);
+  function updateUI() {
+    document.getElementById('e').innerText = "🥚 " + Math.floor(eggs[0] + eggs[1]);
+    document.getElementById('lbl1').innerText = Math.floor(eggs[0]) + " шт";
+    document.getElementById('lbl2').innerText = Math.floor(eggs[1]) + " шт";
   }
-  state.buildings.forEach((b, idx) => {
-    const p = isoPosition(b.gx, b.gy); const div = document.createElement('div');
-    div.className = 'building'; div.style.left = p.left+'px'; div.style.top = p.top+'px';
-    if (b.type === 'coop') {
-      const eggs = getCoopCurrentEggs(b), cap = getCoopCapacity(b), isFull = eggs >= cap-0.5;
-      if (isFull) div.classList.add('ready');
-      div.innerHTML = `<div class="body"><div class="emoji">${isFull?'🐔':'🏠'}</div><div class="lvl">${b.level}</div><div class="status">${Math.floor(eggs)}/${cap} 🥚</div><div class="progress-ring"><div class="fill" style="width:${(eggs/cap)*100}%"></div></div></div>`;
-    } else {
-      const i = BUILDINGS[b.type];
-      div.innerHTML = `<div class="body"><div class="emoji">${i.emoji}</div><div class="lvl">${b.level}</div><div class="status">${i.name}</div></div>`;
+
+  // Яйца капают каждую секунду
+  setInterval(() => {
+    eggs[0] += 0.1;
+    eggs[1] += 0.1;
+    updateUI();
+  }, 1000);
+
+  function openModal(id) {
+    document.getElementById('mTitle').innerText = "Курятник " + id;
+    document.getElementById('mText').innerText = "Яиц готово: " + Math.floor(eggs[id-1]);
+    document.getElementById('modal').style.display = 'flex';
+    window.currentCoop = id;
+  }
+
+  function closeModal() {
+    document.getElementById('modal').style.display = 'none';
+  }
+
+  function collect(id) {
+    let amount = Math.floor(eggs[id-1]);
+    if (amount === 0) {
+      alert("Пока пусто! Подожди немного.");
+      return;
     }
-    div.onclick = () => openBuildingDetail(idx); map.appendChild(div);
-  });
-  const occ = new Set(state.buildings.map(b=>`${b.gx},${b.gy}`));
-  for (let y=0; y<GRID; y++) for (let x=0; x<GRID; x++) if (!occ.has(`${x},${y}`)) {
-    const p = isoPosition(x,y); const slot = document.createElement('div');
-    slot.className = 'slot'; slot.style.left = p.left+'px'; slot.style.top = p.top+'px'; slot.textContent = '+';
-    slot.onclick = () => openBuildAt(x,y); map.appendChild(slot);
+    eggs[id-1] = 0; // Забираем яйца
+    // Добавляем монеты (допустим, 1 яйцо = 10 монет)
+    let coins = parseInt(document.getElementById('c').innerText.replace('🪙 ', ''));
+    document.getElementById('c').innerText = "🪙 " + (coins + amount * 10);
+    updateUI();
+    closeModal();
+    alert("Собрано " + amount + " яиц!");
   }
-}
-function isoPosition(gx,gy) { return { left: (gx-gy)*(TILE_SIZE/2)+MAP_OFFSET, top: (gx+gy)*(TILE_SIZE/4)+MAP_OFFSET/2 }; }
 
-function closeModal(id) { $(id).classList.remove('open'); }
-function openModal(id) { $(id).classList.add('open'); }
-
-function openBuild() {
-  const list = $('buildList'); list.innerHTML = '';
-  Object.entries(BUILDINGS).forEach(([k,b]) => {
-    const card = document.createElement('div'); card.className = 'card';
-    const can = b.crystalCost>0 ? state.crystals>=b.crystalCost : state.coins>=b.cost;
-    card.innerHTML = `<div class="icon">${b.emoji}</div><div class="info"><div class="name">${b.name}</div><div class="desc">${b.description}</div><div class="desc" style="font-weight:700;margin-top:3px;">${b.crystalCost>0?`💎 ${b.crystalCost}`:`🪙 ${b.cost}`}</div></div><button ${!can?'disabled':''} class="${b.crystalCost>0?'crystal':''}">${b.crystalCost>0?'💎':'🪙'}</button>`;
-    list.appendChild(card);
-  });
-  openModal('buildModal');
-}
-function openBuildAt(x,y) {
-  const list = $('buildList'); list.innerHTML = '';
-  Object.entries(BUILDINGS).forEach(([k,b]) => {
-    const card = document.createElement('div'); card.className = 'card';
-    const can = b.crystalCost>0 ? state.crystals>=b.crystalCost : state.coins>=b.cost;
-    card.innerHTML = `<div class="icon">${b.emoji}</div><div class="info"><div class="name">${b.name}</div><div class="desc">${b.description}</div><div class="desc" style="font-weight:700;margin-top:3px;">${b.crystalCost>0?`💎 ${b.crystalCost}`:`🪙 ${b.cost}`}</div></div><button ${!can?'disabled':''} class="${b.crystalCost>0?'crystal':''}">${b.crystalCost>0?'💎':'🪙'}</button>`;
-    card.querySelector('button').onclick = () => buildBuilding(k,x,y); list.appendChild(card);
-  });
-  openModal('buildModal');
-}
-function buildBuilding(type,gx,gy) {
-  const b = BUILDINGS[type];
-  if (b.crystalCost>0) { if (state.crystals<b.crystalCost) return toast('Мало кристаллов'); state.crystals-=b.crystalCost; }
-  else { if (state.coins<b.cost) return toast('Мало монет'); state.coins-=b.cost; }
-  state.buildings.push({ id:Date.now(), type, level:1, gx, gy, eggs:0, lastTick:Date.now() });
-  closeModal('buildModal'); toast(`✅ ${b.name} построен!`); saveState(); updateUI();
-}
-
-function openBuildingDetail(idx) {
-  const b = state.buildings[idx], info = BUILDINGS[b.type];
-  $('buildingTitle').textContent = `${info.emoji} ${info.name} (ур. ${b.level})`;
-  const body = $('buildingInfo'); body.innerHTML = '';
-  if (b.type === 'coop') {
-    const eggs = getCoopCurrentEggs(b), cap = getCoopCapacity(b), prod = getCoopProduction(b);
-    body.innerHTML = `<div style="text-align:center;margin-bottom:12px;"><div style="font-size:44px;">🐔</div><div style="font-size:16px;font-weight:800;margin:8px 0;">${Math.floor(eggs)} / ${cap} 🥚</div><div style="font-size:13px;color:#8d6e63;">~${prod.toFixed(1)} яиц/час</div></div>`;
-    const btn = document.createElement('button'); btn.className = 'boost-btn'; btn.textContent = eggs>=1?`Собрать ${Math.floor(eggs)} 🥚`:'Пусто...'; btn.disabled = eggs<1;
-    btn.onclick = () => { const a = Math.floor(getCoopCurrentEggs(b)); state.eggs+=a; state.totalEggsProduced+=a; b.eggs=0; b.lastTick=Date.now(); closeModal('buildingModal'); toast(`+${a} 🥚`); saveState(); updateUI(); };
-    body.appendChild(btn);
-    if (eggs < cap) {
-      const boost = document.createElement('button'); boost.className='boost-btn'; boost.style.background='#ab47bc'; boost.textContent='⚡ Наполнить (3 💎)';
-      boost.onclick = () => { if (state.crystals<3) return toast('Мало кристаллов'); state.crystals-=3; b.eggs=getCoopCapacity(b); b.lastTick=Date.now(); closeModal('buildingModal'); toast('⚡ Наполнено!'); saveState(); updateUI(); };
-      body.appendChild(boost);
-    }
-    const upgCost = Math.floor(100*Math.pow(1.8,b.level)); const upg = document.createElement('button'); upg.className='boost-btn'; upg.style.background='#4caf50'; upg.textContent=`⬆️ Улучшить до ур.${b.level+1} (🪙 ${upgCost})`;
-    upg.onclick = () => { if (state.coins<upgCost) return toast('Мало монет'); state.coins-=upgCost; b.level++; closeModal('buildingModal'); toast(`Улучшено до ур.${b.level}`); saveState(); updateUI(); };
-    body.appendChild(upg);
-  } else {
-    body.innerHTML = `<div style="text-align:center;padding:20px;"><div style="font-size:50px;">${info.emoji}</div><p style="margin-top:10px;font-weight:700;">${info.description}</p></div>`;
-  }
-  openModal('buildingModal');
-}
-
-function openHens() {
-  const list = $('hensList'); list.innerHTML = '';
-  const coops = state.buildings.filter(b=>b.type==='coop');
-  if (!coops.length) list.innerHTML = '<p style="text-align:center;">Нет курятников</p>';
-  coops.forEach((b,i) => {
-    const card = document.createElement('div'); card.className='card'; const eggs = Math.floor(getCoopCurrentEggs(b)), cap = getCoopCapacity(b);
-    card.innerHTML = `<div class="icon">🐔</div><div class="info"><div class="name">Курятник #${i+1} (ур.${b.level})</div><div class="desc">${eggs}/${cap} 🥚 · ${getCoopProduction(b).toFixed(1)}/ч</div></div><button ${eggs<1?'disabled':''}>Собрать</button>`;
-    card.querySelector('button').onclick = () => { if (eggs<1) return toast('Пусто'); state.eggs+=eggs; b.eggs=0; b.lastTick=Date.now(); toast(`+${eggs} 🥚`); saveState(); updateUI(); openHens(); };
-    list.appendChild(card);
-  });
-  if (state.eggs > 0) {
-    const btn = document.createElement('button'); btn.className='boost-btn'; const total = Math.floor(state.eggs*getSellPrice()); btn.textContent = `💰 Продать ${Math.floor(state.eggs)} 🥚 = ${total} 🪙`;
-    btn.onclick = () => { state.coins+=total; state.eggs=0; toast(`+${total} 🪙`); closeModal('hensModal'); saveState(); updateUI(); };
-    list.appendChild(btn);
-  }
-  openModal('hensModal');
-}
-
-function openUpgrades() {
-  const list = $('upgradesList'); list.innerHTML = '';
-  Object.entries(UPGRADES).forEach(([k,u]) => {
-    const lvl = state.upgrades[k], cost = Math.floor(u.baseCost*Math.pow(u.costMultiplier,lvl));
-    const card = document.createElement('div'); card.className='card';
-    card.innerHTML = `<div class="icon">${u.emoji}</div><div class="info"><div class="name">${u.name} (ур.${lvl})</div><div class="desc">${u.description}</div></div><button ${state.coins<cost?'disabled':''}>🪙 ${cost}</button>`;
-    card.querySelector('button').onclick = () => { if (state.coins<cost) return toast('Мало монет'); state.coins-=cost; state.upgrades[k]++; toast(`${u.name} → ур.${lvl+1}`); saveState(); updateUI(); openUpgrades(); };
-    list.appendChild(card);
-  });
-  openModal('upgradesModal');
-}
-
-function openPremium() {
-  const list = $('premiumList'); list.innerHTML = '<p style="font-size:12px;color:#8d6e63;margin-bottom:10px;text-align:center;">Кристаллы ускоряют рост</p>';
-  [{a:50,s:15},{a:150,s:40},{a:500,s:120},{a:1500,s:300}].forEach(p => {
-    const card = document.createElement('div'); card.className='card';
-    card.innerHTML = `<div class="icon">💎</div><div class="info"><div class="name">${p.a} кристаллов</div><div class="desc">⭐ ${p.s} Stars</div></div><button class="crystal">Купить</button>`;
-    card.querySelector('button').onclick = () => { state.crystals+=p.a; toast(`+${p.a} 💎 (демо)`); saveState(); updateUI(); closeModal('premiumModal'); };
-    list.appendChild(card);
-  });
-  openModal('premiumModal');
-}
-
-function openShop() {
-  const list = $('shopList'); list.innerHTML = '<p style="font-size:12px;color:#8d6e63;margin-bottom:10px;text-align:center;">Монеты за кристаллы</p>';
-  [{c:500,cr:5},{c:2000,cr:15},{c:10000,cr:60}].forEach(p => {
-    const card = document.createElement('div'); card.className='card';
-    card.innerHTML = `<div class="icon">🪙</div><div class="info"><div class="name">${p.c} монет</div><div class="desc">💎 ${p.cr}</div></div><button class="crystal">Купить</button>`;
-    card.querySelector('button').onclick = () => { if (state.crystals<p.cr) return toast('Мало кристаллов'); state.crystals-=p.cr; state.coins+=p.c; toast(`+${p.c} 🪙`); saveState(); updateUI(); closeModal('shopModal'); };
-    list.appendChild(card);
-  });
-  openModal('shopModal');
-}
-
-document.querySelectorAll('.modal').forEach(m => { m.onclick = e => { if (e.target===m) closeModal(m.id); }; });
-let toastTimer;
-functi
+  // Запуск телеграма
+  let tg = window.Telegram?.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
+</script>
+</body>
+</html>

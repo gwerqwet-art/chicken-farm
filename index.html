@@ -7,13 +7,12 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html, body { height:100%; overflow:hidden; }
-  body { font-family: -apple-system, sans-serif; background:#1a2a3a; color:#fff; user-select:none; touch-action:none; }
-  #app { position:relative; height:100vh; height:100dvh; display:flex; flex-direction:column; background: linear-gradient(180deg, #87ceeb 0%, #b5e7a0 40%, #7cb342 100%); overflow:hidden; }
+  html, body { height:100%; overflow:hidden; font-family: -apple-system, sans-serif; }
+  #app { position:relative; height:100vh; height:100dvh; display:flex; flex-direction:column; background: linear-gradient(180deg, #87ceeb 0%, #b5e7a0 40%, #7cb342 100%); overflow:hidden; color:#fff; user-select:none; touch-action:none; }
   .topbar { display:flex; gap:6px; padding:8px 10px; z-index:20; position:relative; }
-  .res-pill { background: rgba(0,0,0,0.55); border:2px solid rgba(255,255,255,0.2); border-radius:20px; padding:4px 10px 4px 6px; display:flex; align-items:center; gap:4px; font-weight:700; font-size:13px; backdrop-filter: blur(6px); }
+  .res-pill { background: rgba(0,0,0,0.55); border:2px solid rgba(255,255,255,0.2); border-radius:20px; padding:4px 10px; display:flex; align-items:center; gap:4px; font-weight:700; font-size:13px; backdrop-filter: blur(6px); }
   .res-pill .ic { font-size:16px; }
-  .res-pill .plus { background:#4caf50; width:18px; height:18px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; margin-left:2px; }
+  .res-pill .plus { background:#4caf50; width:18px; height:18px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; margin-left:4px; cursor:pointer;}
   .map-wrap { flex:1; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; }
   #map { position:relative; transform: rotateX(55deg) rotateZ(-45deg); transform-style: preserve-3d; }
   .tile { position:absolute; width:90px; height:90px; background: #7cb342; border:1px solid rgba(0,0,0,0.08); box-shadow: inset 0 0 20px rgba(0,0,0,0.05); }
@@ -22,7 +21,7 @@
   .building:active { transform: translateZ(10px) scale(0.95); }
   .building .body { width:100%; height:100%; background: linear-gradient(135deg, #8d6e63, #5d4037); border-radius: 8px; box-shadow: 0 10px 0 #3e2723, 0 12px 15px rgba(0,0,0,0.4); display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; border: 2px solid #6d4c41; }
   .building .emoji { font-size: 32px; filter: drop-shadow(0 3px 2px rgba(0,0,0,0.3)); }
-  .building .lvl { position:absolute; top:-6px; right:-6px; background:#ff9800; border:2px solid #fff; border-radius:50%; width:22px; height:22px; font-size:11px; font-weight:900; display:flex; align-items:center; justify-content:center; color:#fff; box-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+  .building .lvl { position:absolute; top:-6px; right:-6px; background:#ff9800; border:2px solid #fff; border-radius:50%; width:22px; height:22px; font-size:11px; font-weight:900; display:flex; align-items:center; justify-content:center; color:#fff; }
   .building .status { position:absolute; bottom:-10px; background: rgba(0,0,0,0.8); padding:2px 6px; border-radius:8px; font-size:9px; font-weight:700; white-space:nowrap; }
   .building.ready .body { box-shadow: 0 10px 0 #3e2723, 0 0 0 3px #ffd700, 0 12px 15px rgba(0,0,0,0.4); }
   .building .progress-ring { position:absolute; bottom:-4px; left:50%; transform: translateX(-50%); width:60px; height:6px; background: rgba(0,0,0,0.5); border-radius:3px; overflow:hidden; }
@@ -32,27 +31,20 @@
   .bottombar { display:flex; background:rgba(0,0,0,0.7); backdrop-filter: blur(10px); padding:8px; gap:6px; z-index:20; position:relative; }
   .bottom-btn { flex:1; border:none; background:none; color:#fff; padding:8px 4px; display:flex; flex-direction:column; align-items:center; gap:3px; border-radius:10px; font-size:11px; font-weight:700; }
   .bottom-btn .ic { font-size:22px; }
-  .bottom-btn.active { background:rgba(255,255,255,0.15); }
-  .bottom-btn:active { background:rgba(255,255,255,0.25); }
   .modal { position:fixed; inset:0; background: rgba(0,0,0,0.7); display:none; align-items:center; justify-content:center; z-index:100; padding:20px; }
   .modal.open { display:flex; }
-  .modal-content { background: linear-gradient(180deg, #fff8e1, #ffe0b2); color:#3e2723; border-radius:20px; padding:18px; width:100%; max-width:360px; max-height: 80vh; overflow-y:auto; border: 3px solid #8d6e63; box-shadow: 0 20px 40px rgba(0,0,0,0.5); animation: popIn 0.2s ease; position:relative; }
-  @keyframes popIn { from{transform:scale(0.9);opacity:0} to{transform:scale(1);opacity:1} }
+  .modal-content { background: linear-gradient(180deg, #fff8e1, #ffe0b2); color:#3e2723; border-radius:20px; padding:18px; width:100%; max-width:360px; max-height: 80vh; overflow-y:auto; border: 3px solid #8d6e63; position:relative; }
   .modal h3 { text-align:center; margin-bottom:12px; font-size:18px; }
   .modal .close-x { position:absolute; top:8px; right:12px; background: none; border:none; font-size:26px; color:#3e2723; font-weight:700; }
-  .card { background:#fff; border-radius:12px; padding:12px; margin-bottom:8px; display:flex; align-items:center; gap:10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+  .card { background:#fff; border-radius:12px; padding:12px; margin-bottom:8px; display:flex; align-items:center; gap:10px; }
   .card .icon { font-size:32px; }
   .card .info { flex:1; }
   .card .name { font-weight:800; font-size:14px; }
   .card .desc { font-size:11px; color:#8d6e63; }
-  .card button { background: linear-gradient(180deg, #66bb6a, #43a047); color:#fff; border:none; padding:8px 14px; border-radius:10px; font-weight:800; font-size:12px; box-shadow: 0 3px 0 #2e7d32; }
-  .card button:active { transform: translateY(2px); box-shadow: 0 1px 0 #2e7d32; }
-  .card button:disabled { background:#bbb; box-shadow:0 3px 0 #888; }
-  .card button.crystal { background: linear-gradient(180deg, #ab47bc, #7b1fa2); box-shadow: 0 3px 0 #4a148c; }
-  .card button.crystal:active { box-shadow: 0 1px 0 #4a148c; }
-  .boost-btn { width:100%; background: linear-gradient(180deg, #ffb74d, #f57c00); color:#fff; border:none; padding:12px; border-radius:12px; font-weight:800; font-size:14px; box-shadow: 0 4px 0 #e65100; margin-top:8px; }
-  .boost-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #e65100; }
-  #toast { position:fixed; top:60px; left:50%; transform:translateX(-50%); background: rgba(0,0,0,0.9); color:#fff; padding:10px 20px; border-radius:20px; font-size:14px; font-weight:700; opacity:0; transition: opacity 0.3s; pointer-events:none; z-index:300; white-space:nowrap; }
+  .card button { background: #4caf50; color:#fff; border:none; padding:8px 14px; border-radius:10px; font-weight:800; font-size:12px; }
+  .card button:disabled { background:#ccc; }
+  .boost-btn { width:100%; background: #ff9800; color:#fff; border:none; padding:12px; border-radius:12px; font-weight:800; font-size:14px; margin-top:8px; }
+  #toast { position:fixed; top:60px; left:50%; transform:translateX(-50%); background: rgba(0,0,0,0.9); color:#fff; padding:10px 20px; border-radius:20px; font-size:14px; font-weight:700; opacity:0; transition: opacity 0.3s; pointer-events:none; z-index:300; }
   #toast.show { opacity:1; }
 </style>
 </head>
@@ -63,20 +55,20 @@
     <div class="res-pill"><span class="ic">🥚</span><span id="eggs">0</span></div>
     <div class="res-pill"><span class="ic">💎</span><span id="crystals">10</span><span class="plus" onclick="openPremium()">+</span></div>
   </div>
-  <div class="map-wrap" id="mapWrap"><div id="map"></div></div>
+  <div class="map-wrap"><div id="map"></div></div>
   <div class="bottombar">
-    <button class="bottom-btn active" onclick="openBuild()"><span class="ic">🔨</span>Строить</button>
+    <button class="bottom-btn" onclick="openBuild()"><span class="ic">🔨</span>Строить</button>
     <button class="bottom-btn" onclick="openHens()"><span class="ic">🐔</span>Куры</button>
     <button class="bottom-btn" onclick="openUpgrades()"><span class="ic">⬆️</span>Улучшения</button>
     <button class="bottom-btn" onclick="openPremium()"><span class="ic">💎</span>Премиум</button>
   </div>
 </div>
 
-<div class="modal" id="buildModal"><div class="modal-content"><button class="close-x" onclick="closeModal('buildModal')">×</button><h3>🔨 Построить здание</h3><div id="buildList"></div></div></div>
-<div class="modal" id="hensModal"><div class="modal-content"><button class="close-x" onclick="closeModal('hensModal')">×</button><h3>🐔 Куры на ферме</h3><div id="hensList"></div></div></div>
+<div class="modal" id="buildModal"><div class="modal-content"><button class="close-x" onclick="closeModal('buildModal')">×</button><h3>🔨 Строить</h3><div id="buildList"></div></div></div>
+<div class="modal" id="hensModal"><div class="modal-content"><button class="close-x" onclick="closeModal('hensModal')">×</button><h3>🐔 Куры</h3><div id="hensList"></div></div></div>
 <div class="modal" id="upgradesModal"><div class="modal-content"><button class="close-x" onclick="closeModal('upgradesModal')">×</button><h3>⬆️ Улучшения</h3><div id="upgradesList"></div></div></div>
 <div class="modal" id="buildingModal"><div class="modal-content"><button class="close-x" onclick="closeModal('buildingModal')">×</button><h3 id="buildingTitle">🏠 Курятник</h3><div id="buildingInfo"></div></div></div>
-<div class="modal" id="premiumModal"><div class="modal-content"><button class="close-x" onclick="closeModal('premiumModal')">×</button><h3>💎 Кристаллы</h3><div id="premiumList"></div></div></div>
+<div class="modal" id="premiumModal"><div class="modal-content"><button class="close-x" onclick="closeModal('premiumModal')">×</button><h3>💎 Премиум</h3><div id="premiumList"></div></div></div>
 <div class="modal" id="shopModal"><div class="modal-content"><button class="close-x" onclick="closeModal('shopModal')">×</button><h3>🪙 Монеты</h3><div id="shopList"></div></div></div>
 <div id="toast"></div>
 
@@ -91,7 +83,7 @@ const BUILDINGS = {
   temple: { name:'Святилище', emoji:'⛩️', cost:0, crystalCost:50, description:'+15% ко всему' }
 };
 const UPGRADES = {
-  speed: { name:'Скорость', emoji:'⚡', baseCost:200, costMultiplier:2, description:'+25% к производству' },
+  speed: { name:'Скорость', emoji:'⚡', baseCost:200, costMultiplier:2, description:'+25% к произв.' },
   capacity: { name:'Гнёзда', emoji:'🪺', baseCost:150, costMultiplier:2, description:'+30% к ёмкости' },
   autoSell: { name:'Авто-продажа', emoji:'💱', baseCost:400, costMultiplier:2, description:'+15% к цене' }
 };
@@ -188,11 +180,11 @@ function openBuildingDetail(idx) {
     btn.onclick = () => { const a = Math.floor(getCoopCurrentEggs(b)); state.eggs+=a; state.totalEggsProduced+=a; b.eggs=0; b.lastTick=Date.now(); closeModal('buildingModal'); toast(`+${a} 🥚`); saveState(); updateUI(); };
     body.appendChild(btn);
     if (eggs < cap) {
-      const boost = document.createElement('button'); boost.className='boost-btn'; boost.style.background='linear-gradient(180deg,#ab47bc,#7b1fa2)'; boost.style.boxShadow='0 4px 0 #4a148c'; boost.textContent='⚡ Наполнить (3 💎)';
+      const boost = document.createElement('button'); boost.className='boost-btn'; boost.style.background='#ab47bc'; boost.textContent='⚡ Наполнить (3 💎)';
       boost.onclick = () => { if (state.crystals<3) return toast('Мало кристаллов'); state.crystals-=3; b.eggs=getCoopCapacity(b); b.lastTick=Date.now(); closeModal('buildingModal'); toast('⚡ Наполнено!'); saveState(); updateUI(); };
       body.appendChild(boost);
     }
-    const upgCost = Math.floor(100*Math.pow(1.8,b.level)); const upg = document.createElement('button'); upg.className='boost-btn'; upg.style.background='linear-gradient(180deg,#66bb6a,#43a047)'; upg.style.boxShadow='0 4px 0 #2e7d32'; upg.textContent=`⬆️ Улучшить до ур.${b.level+1} (🪙 ${upgCost})`;
+    const upgCost = Math.floor(100*Math.pow(1.8,b.level)); const upg = document.createElement('button'); upg.className='boost-btn'; upg.style.background='#4caf50'; upg.textContent=`⬆️ Улучшить до ур.${b.level+1} (🪙 ${upgCost})`;
     upg.onclick = () => { if (state.coins<upgCost) return toast('Мало монет'); state.coins-=upgCost; b.level++; closeModal('buildingModal'); toast(`Улучшено до ур.${b.level}`); saveState(); updateUI(); };
     body.appendChild(upg);
   } else {
@@ -236,4 +228,23 @@ function openPremium() {
   [{a:50,s:15},{a:150,s:40},{a:500,s:120},{a:1500,s:300}].forEach(p => {
     const card = document.createElement('div'); card.className='card';
     card.innerHTML = `<div class="icon">💎</div><div class="info"><div class="name">${p.a} кристаллов</div><div class="desc">⭐ ${p.s} Stars</div></div><button class="crystal">Купить</button>`;
-    card.querySelector('button').onclick = () => { st
+    card.querySelector('button').onclick = () => { state.crystals+=p.a; toast(`+${p.a} 💎 (демо)`); saveState(); updateUI(); closeModal('premiumModal'); };
+    list.appendChild(card);
+  });
+  openModal('premiumModal');
+}
+
+function openShop() {
+  const list = $('shopList'); list.innerHTML = '<p style="font-size:12px;color:#8d6e63;margin-bottom:10px;text-align:center;">Монеты за кристаллы</p>';
+  [{c:500,cr:5},{c:2000,cr:15},{c:10000,cr:60}].forEach(p => {
+    const card = document.createElement('div'); card.className='card';
+    card.innerHTML = `<div class="icon">🪙</div><div class="info"><div class="name">${p.c} монет</div><div class="desc">💎 ${p.cr}</div></div><button class="crystal">Купить</button>`;
+    card.querySelector('button').onclick = () => { if (state.crystals<p.cr) return toast('Мало кристаллов'); state.crystals-=p.cr; state.coins+=p.c; toast(`+${p.c} 🪙`); saveState(); updateUI(); closeModal('shopModal'); };
+    list.appendChild(card);
+  });
+  openModal('shopModal');
+}
+
+document.querySelectorAll('.modal').forEach(m => { m.onclick = e => { if (e.target===m) closeModal(m.id); }; });
+let toastTimer;
+functi

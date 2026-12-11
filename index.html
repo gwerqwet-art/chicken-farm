@@ -4,7 +4,235 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Farm Island</title>
-    <link rel="stylesheet" href="style.css">
+    <style>
+        /* ================= CSS (бывший style.css) ================= */
+        :root {
+            --bg: #f7e6a1;
+            --primary: #ff7b00;
+            --secondary: #6c5ce7;
+            --bubble-bg: rgba(255, 255, 255, 0.95);
+            --shadow: 0 10px 20px rgba(0,0,0,0.15);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background-image: radial-gradient(#fff3c4 20%, #f7e6a1 80%);
+        }
+
+        /* Верхняя панель */
+        .top-bar {
+            display: flex;
+            gap: 15px;
+            padding: 15px;
+            z-index: 10;
+            align-items: center;
+            padding-top: max(15px, env(safe-area-inset-top));
+        }
+        .resource-bubble {
+            background: var(--bubble-bg);
+            border-radius: 30px;
+            padding: 8px 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: var(--shadow);
+            font-weight: bold;
+            border: 2px solid #fff;
+            font-size: 1.1rem;
+            color: #333;
+        }
+        .resource-bubble .icon { font-size: 1.2rem; }
+        .donate-btn {
+            margin-left: auto;
+            background: linear-gradient(135deg, #ffd700, #ffaa00);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #b37b00;
+            transition: transform 0.1s;
+            color: #333;
+            font-size: 1rem;
+        }
+        .donate-btn:active { transform: translateY(4px); box-shadow: none; }
+
+        /* Игровое поле */
+        .isometric-world {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            perspective: 1000px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Слой зданий */
+        #buildings-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+        }
+        .building {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            background: #fff;
+            border-radius: 15px;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            border: 3px solid #fff;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+            pointer-events: auto;
+            transition: transform 0.2s;
+            z-index: 2;
+        }
+        .building:active { transform: translate(-50%, -50%) scale(0.95); }
+        .building .level-badge {
+            position: absolute;
+            top: -10px; right: -10px;
+            background: var(--primary);
+            color: white;
+            border-radius: 50%;
+            width: 24px; height: 24px;
+            font-size: 0.8rem;
+            display: flex; align-items: center; justify-content: center;
+            border: 2px solid #fff;
+            font-weight: bold;
+        }
+
+        /* Слой пузырей (урожай) */
+        #bubbles-layer {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+        }
+        .bubble {
+            position: absolute;
+            background: var(--bubble-bg);
+            padding: 8px 12px;
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            border: 2px solid #fff;
+            font-size: 1.2rem;
+            font-weight: bold;
+            display: flex; align-items: center; justify-content: center;
+            transform: translate(-50%, -100%);
+            animation: float 2s infinite ease-in-out;
+            cursor: pointer;
+            pointer-events: auto;
+            white-space: nowrap;
+            z-index: 3;
+            color: #333;
+        }
+        .bubble::after {
+            content: ''; position: absolute; bottom: -8px; left: 50%;
+            transform: translateX(-50%);
+            border-left: 8px solid transparent;
+            border-right: 8px solid transparent;
+            border-top: 8px solid #fff;
+        }
+        @keyframes float {
+            0%, 100% { transform: translate(-50%, -100%); }
+            50% { transform: translate(-50%, -110%); }
+        }
+        .bubble.ready { background: #a8ff78; }
+        .bubble.growing { background: #fff3c4; opacity: 0.9; }
+
+        /* Нижняя панель */
+        .bottom-bar {
+            display: flex;
+            gap: 10px;
+            padding: 15px;
+            padding-bottom: max(15px, env(safe-area-inset-bottom));
+            justify-content: center;
+            z-index: 10;
+            background: rgba(255,255,255,0.4);
+            backdrop-filter: blur(5px);
+            border-top: 2px solid rgba(255,255,255,0.8);
+        }
+        .action-btn {
+            background: var(--secondary);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 30px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #4a3db0;
+            transition: transform 0.1s;
+        }
+        .action-btn:active { transform: translateY(4px); box-shadow: none; }
+        .action-btn.small { padding: 12px 16px; font-size: 1rem; background: #636e72; box-shadow: 0 4px 0 #2d3436; }
+        .action-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        /* Модальное окно */
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 100;
+            opacity: 1;
+            transition: opacity 0.3s;
+        }
+        .modal.hidden { display: none; opacity: 0; pointer-events: none; }
+        .modal-content {
+            background: #fff; padding: 30px; border-radius: 20px;
+            text-align: center; box-shadow: var(--shadow);
+            max-width: 400px; width: 90%;
+        }
+        .star-packs { display: flex; flex-direction: column; gap: 10px; margin: 20px 0; }
+        .star-pack {
+            background: linear-gradient(135deg, #ffd700, #ffaa00);
+            border: none; padding: 15px; border-radius: 15px;
+            font-weight: bold; cursor: pointer; font-size: 1.1rem;
+            box-shadow: 0 4px 0 #b37b00;
+            transition: transform 0.1s;
+        }
+        .star-pack:active { transform: translateY(4px); box-shadow: none; }
+        .close-btn {
+            background: #dfe6e9; border: none; padding: 10px 20px;
+            border-radius: 15px; cursor: pointer; font-weight: bold;
+            font-size: 1rem;
+        }
+        
+        /* Анимация сбора */
+        .harvest-effect {
+            position: absolute;
+            color: #ffcc00;
+            font-weight: bold;
+            font-size: 1.5rem;
+            pointer-events: none;
+            animation: flyUp 0.8s ease-out forwards;
+            z-index: 20;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+        }
+        @keyframes flyUp {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-50px); opacity: 0; }
+        }
+    </style>
 </head>
 <body>
     <div id="game-container">
@@ -21,13 +249,9 @@
             <button id="btn-donate" class="donate-btn">⭐ Донат</button>
         </header>
 
-        <!-- Игровое поле (изометрия) -->
+        <!-- Игровое поле -->
         <main id="world" class="isometric-world">
-            <!-- Сетка для строительства -->
-            <div id="grid-layer"></div>
-            <!-- Слой с постройками -->
             <div id="buildings-layer"></div>
-            <!-- Слой с пузырями (урожай) -->
             <div id="bubbles-layer"></div>
         </main>
 
@@ -35,7 +259,7 @@
         <footer class="bottom-bar">
             <button id="btn-build" class="action-btn">🏗️ Строить</button>
             <button id="btn-upgrade" class="action-btn">⬆️ Улучшить</button>
-            <button id="btn-reset" class="action-btn small">🔄 Сброс</button>
+            <button id="btn-reset" class="action-btn small">🔄</button>
         </footer>
     </div>
 
@@ -52,7 +276,277 @@
         </div>
     </div>
 
-    <script src="telegram.js"></script>
-    <script src="game.js"></script>
-</body>
-</html>
+    <script>
+        /* ================= JS (бывший telegram.js) ================= */
+        const TelegramBridge = {
+            isAvailable: false,
+            init() {
+                if (window.Telegram && window.Telegram.WebApp) {
+                    window.Telegram.WebApp.ready();
+                    window.Telegram.WebApp.expand();
+                    this.isAvailable = true;
+                    console.log("Telegram WebApp detected");
+                } else {
+                    console.warn("Telegram WebApp not found. Demo mode enabled.");
+                }
+            },
+            async buyStars(amount, stars) {
+                // Демо-режим для GitHub Pages
+                return new Promise((resolve) => {
+                    setTimeout(() => {
+                        console.log(`[DEMO] Куплено ${amount} за ${stars} звезд`);
+                        resolve({ success: true, amount, demo: true });
+                    }, 800);
+                });
+            }
+        };
+        TelegramBridge.init();
+
+        /* ================= JS (бывший game.js) ================= */
+        const CONFIG = {
+            gridSize: 8,
+            startCoins: 1000,
+            startStars: 0,
+            upgradeCostMultiplier: 1.5,
+            buildingTypes: {
+                farm: { icon: '🌾', cost: 100, income: 10, time: 5000 },
+                tree: { icon: '🌳', cost: 150, income: 15, time: 7000 },
+                house: { icon: '🏠', cost: 200, income: 5, time: 10000 },
+            }
+        };
+
+        let state = {
+            coins: CONFIG.startCoins,
+            stars: CONFIG.startStars,
+            buildings: [],
+            nextId: 1
+        };
+
+        const coinsEl = document.getElementById('coins-count');
+        const starsEl = document.getElementById('stars-count');
+        const buildingsLayer = document.getElementById('buildings-layer');
+        const bubblesLayer = document.getElementById('bubbles-layer');
+        const btnBuild = document.getElementById('btn-build');
+        const btnUpgrade = document.getElementById('btn-upgrade');
+        const btnDonate = document.getElementById('btn-donate');
+        const donateModal = document.getElementById('donate-modal');
+        const closeDonate = document.getElementById('close-donate');
+
+        function init() {
+            loadState();
+            render();
+            setInterval(gameLoop, 1000);
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem('farm_game_state', JSON.stringify(state));
+            } catch(e) { console.warn("LocalStorage unavailable"); }
+        }
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem('farm_game_state');
+                if (saved) {
+                    state = JSON.parse(saved);
+                }
+            } catch(e) { console.error("Save corrupted"); }
+            updateUI();
+        }
+
+        function updateUI() {
+            coinsEl.textContent = Math.floor(state.coins);
+            starsEl.textContent = state.stars;
+            btnUpgrade.disabled = state.buildings.length === 0;
+        }
+
+        function render() {
+            buildingsLayer.innerHTML = '';
+            bubblesLayer.innerHTML = '';
+
+            state.buildings.forEach(b => {
+                const el = document.createElement('div');
+                el.className = 'building';
+                
+                // Позиционирование по центру экрана с разбросом
+                const offsetX = (b.x - 4) * 60;
+                const offsetY = (b.y - 4) * 40;
+                
+                el.style.left = `calc(50% + ${offsetX}px)`;
+                el.style.top = `calc(50% + ${offsetY}px)`;
+                
+                el.innerHTML = `
+                    <span>${CONFIG.buildingTypes[b.type].icon}</span>
+                    <div class="level-badge">${b.level}</div>
+                `;
+                buildingsLayer.appendChild(el);
+            });
+            gameLoop(); // Сразу обновить пузыри
+        }
+
+        function showBubble(building) {
+            const type = CONFIG.buildingTypes[building.type];
+            const now = Date.now();
+            const timePassed = now - building.lastHarvest;
+            const isReady = timePassed >= type.time;
+
+            const bubble = document.createElement('div');
+            bubble.id = `bubble-${building.id}`;
+            bubble.className = `bubble ${isReady ? 'ready' : 'growing'}`;
+            
+            const offsetX = (building.x - 4) * 60;
+            const offsetY = (building.y - 4) * 40;
+            
+            bubble.style.left = `calc(50% + ${offsetX}px)`;
+            bubble.style.top = `calc(50% + ${offsetY - 45}px)`;
+
+            if (isReady) {
+                bubble.innerHTML = `${type.icon} +${type.income * building.level} 🪙`;
+                bubble.onclick = () => harvest(building.id);
+            } else {
+                bubble.innerHTML = `⏳ ${Math.ceil((type.time - timePassed)/1000)}с`;
+            }
+            bubblesLayer.appendChild(bubble);
+        }
+
+        function harvest(buildingId) {
+            const building = state.buildings.find(b => b.id === buildingId);
+            if (!building) return;
+
+            const type = CONFIG.buildingTypes[building.type];
+            const now = Date.now();
+            if (now - building.lastHarvest < type.time) return;
+
+            const income = type.income * building.level;
+            state.coins += income;
+            building.lastHarvest = now;
+
+            // Эффект полета монетки
+            const bubble = document.getElementById(`bubble-${buildingId}`);
+            if (bubble) {
+                const rect = bubble.getBoundingClientRect();
+                const effect = document.createElement('div');
+                effect.className = 'harvest-effect';
+                effect.textContent = `+${income}`;
+                effect.style.left = `${rect.left}px`;
+                effect.style.top = `${rect.top}px`;
+                document.body.appendChild(effect);
+                setTimeout(() => effect.remove(), 800);
+                bubble.remove();
+            }
+
+            saveState();
+            updateUI();
+            gameLoop();
+        }
+
+        function gameLoop() {
+            state.buildings.forEach(b => {
+                const type = CONFIG.buildingTypes[b.type];
+                const timePassed = Date.now() - b.lastHarvest;
+                const isReady = timePassed >= type.time;
+
+                let bubble = document.getElementById(`bubble-${b.id}`);
+                if (!bubble) {
+                    showBubble(b);
+                } else {
+                    if (isReady) {
+                        bubble.className = 'bubble ready';
+                        bubble.innerHTML = `${type.icon} +${type.income * b.level} 🪙`;
+                        bubble.onclick = () => harvest(b.id);
+                    } else {
+                        bubble.className = 'bubble growing';
+                        bubble.innerHTML = `⏳ ${Math.ceil((type.time - timePassed)/1000)}с`;
+                        bubble.onclick = null;
+                    }
+                }
+            });
+            updateUI();
+        }
+
+        btnBuild.onclick = () => {
+            const types = Object.keys(CONFIG.buildingTypes);
+            const randomType = types[Math.floor(Math.random() * types.length)];
+            const type = CONFIG.buildingTypes[randomType];
+
+            if (state.coins < type.cost) {
+                alert("Недостаточно монет!");
+                return;
+            }
+
+            let x, y, occupied;
+            let attempts = 0;
+            do {
+                x = Math.floor(Math.random() * 6) + 1;
+                y = Math.floor(Math.random() * 6) + 1;
+                occupied = state.buildings.some(b => b.x === x && b.y === y);
+                attempts++;
+            } while (occupied && attempts < 50);
+
+            if (occupied) {
+                alert("Нет свободного места!");
+                return;
+            }
+
+            state.coins -= type.cost;
+            state.buildings.push({
+                id: state.nextId++,
+                type: randomType,
+                x, y,
+                level: 1,
+                lastHarvest: Date.now() - type.time // Сразу готово
+            });
+
+            saveState();
+            render();
+        };
+
+        btnUpgrade.onclick = () => {
+            if (state.buildings.length === 0) return;
+            const building = state.buildings[0];
+            const type = CONFIG.buildingTypes[building.type];
+            const cost = Math.floor(type.cost * Math.pow(CONFIG.upgradeCostMultiplier, building.level));
+
+            if (state.coins < cost) {
+                alert(`Нужно ${cost} монет для улучшения!`);
+                return;
+            }
+
+            state.coins -= cost;
+            building.level += 1;
+            saveState();
+            render();
+            alert(`Здание улучшено до уровня ${building.level}!`);
+        };
+
+        btnDonate.onclick = () => donateModal.classList.remove('hidden');
+        closeDonate.onclick = () => donateModal.classList.add('hidden');
+
+        document.querySelectorAll('.star-pack').forEach(btn => {
+            btn.onclick = async () => {
+                const amount = parseInt(btn.dataset.amount);
+                const stars = parseInt(btn.dataset.stars);
+                
+                btn.disabled = true;
+                btn.textContent = "Обработка...";
+
+                const result = await TelegramBridge.buyStars(amount, stars);
+                
+                if (result.success) {
+                    state.stars += amount;
+                    saveState();
+                    updateUI();
+                    alert(`Успешно! Получено ${amount} ⭐ (Демо-режим)`);
+                    donateModal.classList.add('hidden');
+                } else {
+                    alert("Ошибка покупки: " + result.error);
+                }
+                
+                btn.disabled = false;
+                btn.textContent = `${amount} 💎 за ${stars} ⭐`;
+            };
+        });
+
+        document.getElementById('btn-reset').onclick = () => {
+            if (confirm("Сбросить весь прогресс?")) {
+                localStorage.removeItem('farm_game_sta

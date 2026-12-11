@@ -3,550 +3,341 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Farm Island</title>
+    <title>RubUP Clone</title>
+    <!-- Подключение Telegram WebApp SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
-        /* ================= CSS (бывший style.css) ================= */
         :root {
-            --bg: #f7e6a1;
-            --primary: #ff7b00;
-            --secondary: #6c5ce7;
-            --bubble-bg: rgba(255, 255, 255, 0.95);
-            --shadow: 0 10px 20px rgba(0,0,0,0.15);
+            --bg-color: #1c1c1e;
+            --card-bg: #2c2c2e;
+            --primary: #5e5ce6;
+            --text: #ffffff;
+            --success: #32d74b;
+            --danger: #ff453a;
         }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
 
         body {
-            font-family: 'Segoe UI', Roboto, sans-serif;
-            background: var(--bg);
-            overflow: hidden;
-            touch-action: manipulation;
-        }
-
-        #game-container {
-            width: 100vw;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
             height: 100vh;
-            height: 100dvh;
-            display: flex;
-            flex-direction: column;
-            position: relative;
-            background-image: radial-gradient(#fff3c4 20%, #f7e6a1 80%);
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
         }
 
-        /* Верхняя панель */
-        .top-bar {
+        .header {
+            width: 100%;
             display: flex;
-            gap: 15px;
-            padding: 15px;
-            z-index: 10;
+            justify-content: space-between;
             align-items: center;
-            padding-top: max(15px, env(safe-area-inset-top));
+            margin-bottom: 20px;
+            font-weight: bold;
+            font-size: 18px;
         }
-        .resource-bubble {
-            background: var(--bubble-bg);
-            border-radius: 30px;
+
+        .balance-badge {
+            background: var(--card-bg);
             padding: 8px 16px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            box-shadow: var(--shadow);
-            font-weight: bold;
-            border: 2px solid #fff;
-            font-size: 1.1rem;
-            color: #333;
-        }
-        .resource-bubble .icon { font-size: 1.2rem; }
-        .donate-btn {
-            margin-left: auto;
-            background: linear-gradient(135deg, #ffd700, #ffaa00);
-            border: none;
-            padding: 10px 20px;
             border-radius: 20px;
-            font-weight: bold;
-            cursor: pointer;
-            box-shadow: 0 4px 0 #b37b00;
-            transition: transform 0.1s;
-            color: #333;
-            font-size: 1rem;
-        }
-        .donate-btn:active { transform: translateY(4px); box-shadow: none; }
-
-        /* Игровое поле */
-        .isometric-world {
-            flex: 1;
-            position: relative;
-            overflow: hidden;
-            perspective: 1000px;
             display: flex;
             align-items: center;
-            justify-content: center;
+            gap: 5px;
         }
 
-        /* Слой зданий */
-        #buildings-layer {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            pointer-events: none;
+        .game-area {
+            width: 280px;
+            height: 280px;
+            background: var(--card-bg);
+            border-radius: 30px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 80px;
+            margin-bottom: 20px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+            transition: transform 0.3s ease;
         }
-        .building {
-            position: absolute;
-            width: 70px;
-            height: 70px;
-            background: #fff;
-            border-radius: 15px;
-            box-shadow: var(--shadow);
+
+        .game-area.spinning {
+            animation: spin 0.5s linear infinite;
+        }
+
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        .controls {
+            width: 100%;
+            max-width: 350px;
             display: flex;
             flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            font-size: 2rem;
-            border: 3px solid #fff;
-            transform: translate(-50%, -50%);
-            cursor: pointer;
-            pointer-events: auto;
-            transition: transform 0.2s;
-            z-index: 2;
+            gap: 15px;
+            margin-top: auto;
         }
-        .building:active { transform: translate(-50%, -50%) scale(0.95); }
-        .building .level-badge {
-            position: absolute;
-            top: -10px; right: -10px;
+
+        .difficulty-selector {
+            display: flex;
+            gap: 8px;
+            background: var(--card-bg);
+            padding: 5px;
+            border-radius: 12px;
+        }
+
+        .diff-btn {
+            flex: 1;
+            padding: 10px;
+            background: transparent;
+            border: none;
+            color: #888;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .diff-btn.active {
             background: var(--primary);
             color: white;
-            border-radius: 50%;
-            width: 24px; height: 24px;
-            font-size: 0.8rem;
-            display: flex; align-items: center; justify-content: center;
-            border: 2px solid #fff;
-            font-weight: bold;
         }
 
-        /* Слой пузырей (урожай) */
-        #bubbles-layer {
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            pointer-events: none;
-        }
-        .bubble {
-            position: absolute;
-            background: var(--bubble-bg);
-            padding: 8px 12px;
-            border-radius: 20px;
-            box-shadow: var(--shadow);
-            border: 2px solid #fff;
-            font-size: 1.2rem;
-            font-weight: bold;
-            display: flex; align-items: center; justify-content: center;
-            transform: translate(-50%, -100%);
-            animation: float 2s infinite ease-in-out;
-            cursor: pointer;
-            pointer-events: auto;
-            white-space: nowrap;
-            z-index: 3;
-            color: #333;
-        }
-        .bubble::after {
-            content: ''; position: absolute; bottom: -8px; left: 50%;
-            transform: translateX(-50%);
-            border-left: 8px solid transparent;
-            border-right: 8px solid transparent;
-            border-top: 8px solid #fff;
-        }
-        @keyframes float {
-            0%, 100% { transform: translate(-50%, -100%); }
-            50% { transform: translate(-50%, -110%); }
-        }
-        .bubble.ready { background: #a8ff78; }
-        .bubble.growing { background: #fff3c4; opacity: 0.9; }
-
-        /* Нижняя панель */
-        .bottom-bar {
+        .bet-row {
             display: flex;
             gap: 10px;
-            padding: 15px;
-            padding-bottom: max(15px, env(safe-area-inset-bottom));
-            justify-content: center;
-            z-index: 10;
-            background: rgba(255,255,255,0.4);
-            backdrop-filter: blur(5px);
-            border-top: 2px solid rgba(255,255,255,0.8);
         }
-        .action-btn {
-            background: var(--secondary);
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            border-radius: 30px;
-            font-size: 1rem;
+
+        .bet-input {
+            flex: 1;
+            padding: 15px;
+            background: var(--card-bg);
+            border: 1px solid #3a3a3c;
+            color: var(--text);
+            border-radius: 12px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            outline: none;
+        }
+
+        .bet-input:focus {
+            border-color: var(--primary);
+        }
+
+        .quick-btn {
+            background: var(--card-bg);
+            border: 1px solid #3a3a3c;
+            color: var(--text);
+            border-radius: 12px;
+            padding: 0 15px;
             font-weight: bold;
             cursor: pointer;
-            box-shadow: 0 4px 0 #4a3db0;
-            transition: transform 0.1s;
         }
-        .action-btn:active { transform: translateY(4px); box-shadow: none; }
-        .action-btn.small { padding: 12px 16px; font-size: 1rem; background: #636e72; box-shadow: 0 4px 0 #2d3436; }
-        .action-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
 
-        /* Модальное окно */
-        .modal {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.6);
-            display: flex; align-items: center; justify-content: center;
-            z-index: 100;
-            opacity: 1;
-            transition: opacity 0.3s;
-        }
-        .modal.hidden { display: none; opacity: 0; pointer-events: none; }
-        .modal-content {
-            background: #fff; padding: 30px; border-radius: 20px;
-            text-align: center; box-shadow: var(--shadow);
-            max-width: 400px; width: 90%;
-        }
-        .star-packs { display: flex; flex-direction: column; gap: 10px; margin: 20px 0; }
-        .star-pack {
-            background: linear-gradient(135deg, #ffd700, #ffaa00);
-            border: none; padding: 15px; border-radius: 15px;
-            font-weight: bold; cursor: pointer; font-size: 1.1rem;
-            box-shadow: 0 4px 0 #b37b00;
-            transition: transform 0.1s;
-        }
-        .star-pack:active { transform: translateY(4px); box-shadow: none; }
-        .close-btn {
-            background: #dfe6e9; border: none; padding: 10px 20px;
-            border-radius: 15px; cursor: pointer; font-weight: bold;
-            font-size: 1rem;
-        }
-        
-        /* Анимация сбора */
-        .harvest-effect {
-            position: absolute;
-            color: #ffcc00;
+        .play-btn {
+            padding: 20px;
+            background: var(--primary);
+            border: none;
+            color: white;
+            border-radius: 16px;
+            font-size: 18px;
             font-weight: bold;
-            font-size: 1.5rem;
-            pointer-events: none;
-            animation: flyUp 0.8s ease-out forwards;
-            z-index: 20;
-            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            cursor: pointer;
+            transition: opacity 0.2s;
         }
-        @keyframes flyUp {
-            0% { transform: translateY(0); opacity: 1; }
-            100% { transform: translateY(-50px); opacity: 0; }
+
+        .play-btn:active {
+            transform: scale(0.98);
         }
+
+        .play-btn:disabled {
+            background: #3a3a3c;
+            color: #888;
+            cursor: not-allowed;
+        }
+
+        .result {
+            height: 30px;
+            margin-top: 10px;
+            font-weight: bold;
+            font-size: 18px;
+            text-align: center;
+            transition: opacity 0.3s;
+            opacity: 0;
+        }
+
+        .result.show {
+            opacity: 1;
+        }
+
+        .result.win { color: var(--success); }
+        .result.lose { color: var(--danger); }
     </style>
 </head>
 <body>
-    <div id="game-container">
-        <!-- Верхняя панель ресурсов -->
-        <header class="top-bar">
-            <div class="resource-bubble" id="coins-bubble">
-                <span class="icon">🪙</span>
-                <span id="coins-count">0</span>
-            </div>
-            <div class="resource-bubble" id="stars-bubble">
-                <span class="icon">⭐</span>
-                <span id="stars-count">0</span>
-            </div>
-            <button id="btn-donate" class="donate-btn">⭐ Донат</button>
-        </header>
 
-        <!-- Игровое поле -->
-        <main id="world" class="isometric-world">
-            <div id="buildings-layer"></div>
-            <div id="bubbles-layer"></div>
-        </main>
-
-        <!-- Нижняя панель -->
-        <footer class="bottom-bar">
-            <button id="btn-build" class="action-btn">🏗️ Строить</button>
-            <button id="btn-upgrade" class="action-btn">⬆️ Улучшить</button>
-            <button id="btn-reset" class="action-btn small">🔄</button>
-        </footer>
-    </div>
-
-    <!-- Модальное окно доната -->
-    <div id="donate-modal" class="modal hidden">
-        <div class="modal-content">
-            <h2>Telegram Stars</h2>
-            <p>Покупка кристаллов за звезды.</p>
-            <div class="star-packs">
-                <button class="star-pack" data-amount="100" data-stars="50">100 💎 за 50 ⭐</button>
-                <button class="star-pack" data-amount="500" data-stars="200">500 💎 за 200 ⭐</button>
-            </div>
-            <button id="close-donate" class="close-btn">Закрыть</button>
+    <div class="header">
+        <span>RubUP Clone</span>
+        <div class="balance-badge">
+            ⭐ <span id="stars-display">0</span>
         </div>
     </div>
 
+    <div class="game-area" id="game-display">🎰</div>
+
+    <div class="result" id="result-text"></div>
+
+    <div class="controls">
+        <div class="difficulty-selector">
+            <button class="diff-btn active" data-diff="easy" data-mult="1.08">Легкая (x1.08)</button>
+            <button class="diff-btn" data-diff="medium" data-mult="1.22">Средняя (x1.22)</button>
+            <button class="diff-btn" data-diff="hard" data-mult="1.38">Тяжелая (x1.38)</button>
+        </div>
+        
+        <div class="bet-row">
+            <input type="number" id="bet-amount" class="bet-input" value="10" min="1" step="1">
+            <button class="quick-btn" onclick="setBet('half')">½</button>
+            <button class="quick-btn" onclick="setBet('max')">MAX</button>
+        </div>
+        
+        <button id="play-btn" class="play-btn" onclick="playGame()">Начать игру</button>
+    </div>
+
     <script>
-        /* ================= JS (бывший telegram.js) ================= */
-        const TelegramBridge = {
-            isAvailable: false,
-            init() {
-                if (window.Telegram && window.Telegram.WebApp) {
-                    window.Telegram.WebApp.ready();
-                    window.Telegram.WebApp.expand();
-                    this.isAvailable = true;
-                    console.log("Telegram WebApp detected");
-                } else {
-                    console.warn("Telegram WebApp not found. Demo mode enabled.");
-                }
-            },
-            async buyStars(amount, stars) {
-                // Демо-режим для GitHub Pages
-                return new Promise((resolve) => {
-                    setTimeout(() => {
-                        console.log(`[DEMO] Куплено ${amount} за ${stars} звезд`);
-                        resolve({ success: true, amount, demo: true });
-                    }, 800);
-                });
-            }
-        };
-        TelegramBridge.init();
+        // ==========================================
+        // ИНИЦИАЛИЗАЦИЯ И БАЗА ДАННЫХ (localStorage)
+        // ==========================================
+        const tg = window.Telegram.WebApp;
+        tg.expand();
 
-        /* ================= JS (бывший game.js) ================= */
-        const CONFIG = {
-            gridSize: 8,
-            startCoins: 1000,
-            startStars: 0,
-            upgradeCostMultiplier: 1.5,
-            buildingTypes: {
-                farm: { icon: '🌾', cost: 100, income: 10, time: 5000 },
-                tree: { icon: '🌳', cost: 150, income: 15, time: 7000 },
-                house: { icon: '🏠', cost: 200, income: 5, time: 10000 },
-            }
-        };
+        // Получаем ID пользователя (или создаем тестового, если открыто в браузере)
+        const user = tg.initDataUnsafe?.user;
+        const userId = user ? user.id : "test_user_123";
+        
+        // Ключ для сохранения баланса именно этого пользователя
+        const STORAGE_KEY = `rubup_balance_${userId}`;
 
-        let state = {
-            coins: CONFIG.startCoins,
-            stars: CONFIG.startStars,
-            buildings: [],
-            nextId: 1
-        };
+        // Получаем баланс из памяти или ставим 100 по умолчанию
+        let userStars = parseInt(localStorage.getItem(STORAGE_KEY)) || 100;
 
-        const coinsEl = document.getElementById('coins-count');
-        const starsEl = document.getElementById('stars-count');
-        const buildingsLayer = document.getElementById('buildings-layer');
-        const bubblesLayer = document.getElementById('bubbles-layer');
-        const btnBuild = document.getElementById('btn-build');
-        const btnUpgrade = document.getElementById('btn-upgrade');
-        const btnDonate = document.getElementById('btn-donate');
-        const donateModal = document.getElementById('donate-modal');
-        const closeDonate = document.getElementById('close-donate');
+        // DOM элементы
+        const starsDisplay = document.getElementById('stars-display');
+        const playBtn = document.getElementById('play-btn');
+        const resultText = document.getElementById('result-text');
+        const gameDisplay = document.getElementById('game-display');
+        const betInput = document.getElementById('bet-amount');
 
-        function init() {
-            loadState();
-            render();
-            setInterval(gameLoop, 1000);
-        }
+        // Переменные игры
+        let currentMultiplier = 1.08;
+        let currentWinChance = 0.45; // Шанс выигрыша 45% для легкой сложности
 
-        function saveState() {
-            try {
-                localStorage.setItem('farm_game_state', JSON.stringify(state));
-            } catch(e) { console.warn("LocalStorage unavailable"); }
-        }
-
-        function loadState() {
-            try {
-                const saved = localStorage.getItem('farm_game_state');
-                if (saved) {
-                    state = JSON.parse(saved);
-                }
-            } catch(e) { console.error("Save corrupted"); }
-            updateUI();
-        }
+        // Инициализация UI
+        updateUI();
 
         function updateUI() {
-            coinsEl.textContent = Math.floor(state.coins);
-            starsEl.textContent = state.stars;
-            btnUpgrade.disabled = state.buildings.length === 0;
+            starsDisplay.innerText = userStars;
+            localStorage.setItem(STORAGE_KEY, userStars);
         }
 
-        function render() {
-            buildingsLayer.innerHTML = '';
-            bubblesLayer.innerHTML = '';
-
-            state.buildings.forEach(b => {
-                const el = document.createElement('div');
-                el.className = 'building';
+        // ==========================================
+        // ЛОГИКА ИНТЕРФЕЙСА
+        // ==========================================
+        
+        // Выбор сложности
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
                 
-                // Позиционирование по центру экрана с разбросом
-                const offsetX = (b.x - 4) * 60;
-                const offsetY = (b.y - 4) * 40;
+                currentMultiplier = parseFloat(e.target.dataset.mult);
                 
-                el.style.left = `calc(50% + ${offsetX}px)`;
-                el.style.top = `calc(50% + ${offsetY}px)`;
+                // Настраиваем шанс выигрыша в зависимости от сложности
+                if (e.target.dataset.diff === 'easy') currentWinChance = 0.45;
+                if (e.target.dataset.diff === 'medium') currentWinChance = 0.30;
+                if (e.target.dataset.diff === 'hard') currentWinChance = 0.15;
                 
-                el.innerHTML = `
-                    <span>${CONFIG.buildingTypes[b.type].icon}</span>
-                    <div class="level-badge">${b.level}</div>
-                `;
-                buildingsLayer.appendChild(el);
+                tg.HapticFeedback.impactOccurred('light');
             });
-            gameLoop(); // Сразу обновить пузыри
-        }
-
-        function showBubble(building) {
-            const type = CONFIG.buildingTypes[building.type];
-            const now = Date.now();
-            const timePassed = now - building.lastHarvest;
-            const isReady = timePassed >= type.time;
-
-            const bubble = document.createElement('div');
-            bubble.id = `bubble-${building.id}`;
-            bubble.className = `bubble ${isReady ? 'ready' : 'growing'}`;
-            
-            const offsetX = (building.x - 4) * 60;
-            const offsetY = (building.y - 4) * 40;
-            
-            bubble.style.left = `calc(50% + ${offsetX}px)`;
-            bubble.style.top = `calc(50% + ${offsetY - 45}px)`;
-
-            if (isReady) {
-                bubble.innerHTML = `${type.icon} +${type.income * building.level} 🪙`;
-                bubble.onclick = () => harvest(building.id);
-            } else {
-                bubble.innerHTML = `⏳ ${Math.ceil((type.time - timePassed)/1000)}с`;
-            }
-            bubblesLayer.appendChild(bubble);
-        }
-
-        function harvest(buildingId) {
-            const building = state.buildings.find(b => b.id === buildingId);
-            if (!building) return;
-
-            const type = CONFIG.buildingTypes[building.type];
-            const now = Date.now();
-            if (now - building.lastHarvest < type.time) return;
-
-            const income = type.income * building.level;
-            state.coins += income;
-            building.lastHarvest = now;
-
-            // Эффект полета монетки
-            const bubble = document.getElementById(`bubble-${buildingId}`);
-            if (bubble) {
-                const rect = bubble.getBoundingClientRect();
-                const effect = document.createElement('div');
-                effect.className = 'harvest-effect';
-                effect.textContent = `+${income}`;
-                effect.style.left = `${rect.left}px`;
-                effect.style.top = `${rect.top}px`;
-                document.body.appendChild(effect);
-                setTimeout(() => effect.remove(), 800);
-                bubble.remove();
-            }
-
-            saveState();
-            updateUI();
-            gameLoop();
-        }
-
-        function gameLoop() {
-            state.buildings.forEach(b => {
-                const type = CONFIG.buildingTypes[b.type];
-                const timePassed = Date.now() - b.lastHarvest;
-                const isReady = timePassed >= type.time;
-
-                let bubble = document.getElementById(`bubble-${b.id}`);
-                if (!bubble) {
-                    showBubble(b);
-                } else {
-                    if (isReady) {
-                        bubble.className = 'bubble ready';
-                        bubble.innerHTML = `${type.icon} +${type.income * b.level} 🪙`;
-                        bubble.onclick = () => harvest(b.id);
-                    } else {
-                        bubble.className = 'bubble growing';
-                        bubble.innerHTML = `⏳ ${Math.ceil((type.time - timePassed)/1000)}с`;
-                        bubble.onclick = null;
-                    }
-                }
-            });
-            updateUI();
-        }
-
-        btnBuild.onclick = () => {
-            const types = Object.keys(CONFIG.buildingTypes);
-            const randomType = types[Math.floor(Math.random() * types.length)];
-            const type = CONFIG.buildingTypes[randomType];
-
-            if (state.coins < type.cost) {
-                alert("Недостаточно монет!");
-                return;
-            }
-
-            let x, y, occupied;
-            let attempts = 0;
-            do {
-                x = Math.floor(Math.random() * 6) + 1;
-                y = Math.floor(Math.random() * 6) + 1;
-                occupied = state.buildings.some(b => b.x === x && b.y === y);
-                attempts++;
-            } while (occupied && attempts < 50);
-
-            if (occupied) {
-                alert("Нет свободного места!");
-                return;
-            }
-
-            state.coins -= type.cost;
-            state.buildings.push({
-                id: state.nextId++,
-                type: randomType,
-                x, y,
-                level: 1,
-                lastHarvest: Date.now() - type.time // Сразу готово
-            });
-
-            saveState();
-            render();
-        };
-
-        btnUpgrade.onclick = () => {
-            if (state.buildings.length === 0) return;
-            const building = state.buildings[0];
-            const type = CONFIG.buildingTypes[building.type];
-            const cost = Math.floor(type.cost * Math.pow(CONFIG.upgradeCostMultiplier, building.level));
-
-            if (state.coins < cost) {
-                alert(`Нужно ${cost} монет для улучшения!`);
-                return;
-            }
-
-            state.coins -= cost;
-            building.level += 1;
-            saveState();
-            render();
-            alert(`Здание улучшено до уровня ${building.level}!`);
-        };
-
-        btnDonate.onclick = () => donateModal.classList.remove('hidden');
-        closeDonate.onclick = () => donateModal.classList.add('hidden');
-
-        document.querySelectorAll('.star-pack').forEach(btn => {
-            btn.onclick = async () => {
-                const amount = parseInt(btn.dataset.amount);
-                const stars = parseInt(btn.dataset.stars);
-                
-                btn.disabled = true;
-                btn.textContent = "Обработка...";
-
-                const result = await TelegramBridge.buyStars(amount, stars);
-                
-                if (result.success) {
-                    state.stars += amount;
-                    saveState();
-                    updateUI();
-                    alert(`Успешно! Получено ${amount} ⭐ (Демо-режим)`);
-                    donateModal.classList.add('hidden');
-                } else {
-                    alert("Ошибка покупки: " + result.error);
-                }
-                
-                btn.disabled = false;
-                btn.textContent = `${amount} 💎 за ${stars} ⭐`;
-            };
         });
 
-        document.getElementById('btn-reset').onclick = () => {
-            if (confirm("Сбросить весь прогресс?")) {
-                localStorage.removeItem('farm_game_sta
+        // Кнопки быстрой ставки
+        function setBet(type) {
+            if (type === 'half') {
+                betInput.value = Math.max(1, Math.floor(userStars / 2));
+            } else if (type === 'max') {
+                betInput.value = userStars;
+            }
+            tg.HapticFeedback.impactOccurred('light');
+        }
+
+        // ==========================================
+        // ИГРОВАЯ ЛОГИКА
+        // ==========================================
+        function playGame() {
+            const bet = parseInt(betInput.value);
+
+            // Валидация
+            if (!bet || bet < 1) {
+                tg.showAlert("Введите корректную ставку (минимум 1)");
+                return;
+            }
+            if (bet > userStars) {
+                tg.showAlert("Недостаточно звезд!");
+                tg.HapticFeedback.notificationOccurred('error');
+                return;
+            }
+
+            // Блокировка кнопки и анимация
+            playBtn.disabled = true;
+            playBtn.innerText = "Играем...";
+            resultText.classList.remove('show', 'win', 'lose');
+            gameDisplay.classList.add('spinning');
+            gameDisplay.innerText = "🎰";
+
+            // Имитация задержки сервера (чтобы игрок не мог спамить)
+            setTimeout(() => {
+                // Списываем ставку
+                userStars -= bet;
+                
+                // Генерация результата
+                const isWin = Math.random() < currentWinChance;
+                let winAmount = 0;
+
+                if (isWin) {
+                    winAmount = Math.floor(bet * currentMultiplier);
+                    userStars += winAmount;
+                }
+
+                // Обновляем баланс
+                updateUI();
+
+                // Останавливаем анимацию
+                gameDisplay.classList.remove('spinning');
+
+                // Показываем результат
+                if (isWin) {
+                    gameDisplay.innerText = "🎉";
+                    resultText.innerText = `ВЫИГРЫШ! +${winAmount} ⭐`;
+                    resultText.className = "result show win";
+                    tg.HapticFeedback.notificationOccurred('success');
+                } else {
+                    gameDisplay.innerText = "💀";
+                    resultText.innerText = `Проигрыш -${bet} ⭐`;
+                    resultText.className = "result show lose";
+                    tg.HapticFeedback.notificationOccurred('error');
+                }
+
+                // Возвращаем кнопку
+                playBtn.disabled = false;
+                playBtn.innerText = "Начать игру";
+
+            }, 800); // Задержка 0.8 секунды
+        }
+    </script>
+</body>
+</html>

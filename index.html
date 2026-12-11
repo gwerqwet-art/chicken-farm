@@ -5,47 +5,139 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  * { box-sizing: border-box; }
-  body { margin:0; font-family:sans-serif; background:#8bc34a; color:#fff; text-align:center; overflow:hidden; touch-action:none; }
-  .top { display:flex; justify-content:space-around; background:#2c3e50; padding:12px; font-weight:bold; font-size:16px; }
-  .map { position:relative; width:100%; height:65vh; background:#7cb342; border-top:4px solid #558b2f; border-bottom:4px solid #558b2f; }
-  .coop { position:absolute; width:90px; height:90px; background:#5d4037; border:3px solid #3e2723; border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:36px; cursor:pointer; box-shadow:0 6px 0 #3e2723; }
-  .coop span { font-size:11px; font-weight:bold; margin-top:5px; }
-  .menu { position:fixed; bottom:0; width:100%; display:flex; background:#2c3e50; }
-  .menu button { flex:1; padding:18px; background:none; border:none; color:#fff; font-size:13px; font-weight:bold; }
-  #modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); align-items:center; justify-content:center; }
-  .box { background:#fff; color:#333; padding:20px; border-radius:15px; width:85%; }
-  .box button { padding:12px; margin-top:10px; border:none; background:#4caf50; color:#fff; font-size:16px; border-radius:10px; font-weight:bold; width:100%; }
-  .box button.close { background:#f44336; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { font-family: -apple-system, sans-serif; background: linear-gradient(180deg, #87ceeb 0%, #b5e7a0 40%, #7cb342 100%); height:100vh; overflow:hidden; color:#fff; user-select:none; touch-action:none; display:flex; flex-direction:column;}
+  
+  .topbar { display:flex; gap:6px; padding:10px; z-index:20; }
+  .res { background: rgba(0,0,0,0.6); border-radius:20px; padding:4px 10px; display:flex; align-items:center; gap:5px; font-weight:700; font-size:14px; }
+  
+  .map-wrap { flex:1; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+  #map { position:relative; transform: rotateX(55deg) rotateZ(-45deg); transform-style: preserve-3d; }
+  
+  .tile { position:absolute; width:90px; height:90px; background:#7cb342; border:1px solid rgba(0,0,0,0.1); }
+  .tile:nth-child(even) { background:#8bc34a; }
+  
+  .building { position:absolute; width:80px; height:80px; transform-style: preserve-3d; transform: translateZ(10px); display:flex; align-items:center; justify-content:center; cursor:pointer; transition: transform 0.1s; }
+  .building:active { transform: translateZ(10px) scale(0.9); }
+  .building .body { width:100%; height:100%; background: linear-gradient(135deg, #8d6e63, #5d4037); border-radius: 8px; box-shadow: 0 10px 0 #3e2723, 0 12px 15px rgba(0,0,0,0.4); display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; border: 2px solid #6d4c41; }
+  
+  .building .emoji { font-size: 32px; filter: drop-shadow(0 3px 2px rgba(0,0,0,0.3)); }
+  .building .lvl { position:absolute; top:-6px; right:-6px; background:#ff9800; border:2px solid #fff; border-radius:50%; width:22px; height:22px; font-size:11px; font-weight:900; display:flex; align-items:center; justify-content:center; }
+  .building .status { position:absolute; bottom:-12px; background: rgba(0,0,0,0.85); padding:3px 8px; border-radius:10px; font-size:10px; font-weight:700; white-space:nowrap; }
+  
+  .bottombar { display:flex; background:rgba(0,0,0,0.7); padding:8px; gap:6px; z-index:20; }
+  .bbtn { flex:1; border:none; background:none; color:#fff; padding:10px 4px; display:flex; flex-direction:column; align-items:center; gap:3px; border-radius:10px; font-size:12px; font-weight:700; }
+  .bbtn:active { background:rgba(255,255,255,0.2); }
+  .bbtn .ic { font-size: 20px; }
+  
+  #modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); align-items:center; justify-content:center; z-index:100; }
+  .box { background: #fff8e1; color:#3e2723; padding:20px; border-radius:20px; width:85%; max-width:340px; text-align:center; border: 3px solid #8d6e63; }
+  .box h2 { margin-bottom: 10px; font-size: 20px;}
+  .box p { margin-bottom: 15px; font-size: 14px; color: #8d6e63;}
+  .box button { padding:12px; margin-top:8px; border:none; background:#4caf50; color:#fff; font-size:15px; border-radius:12px; font-weight:bold; width:100%; box-shadow: 0 4px 0 #2e7d32; }
+  .box button:active { transform: translateY(2px); box-shadow: 0 2px 0 #2e7d32; }
+  .box button.close { background:#f44336; box-shadow: 0 4px 0 #b71c1c; }
+  .box button.close:active { box-shadow: 0 2px 0 #b71c1c; }
 </style>
 </head>
 <body>
-<div class="top">
-  <div id="uiCoins">🪙 500</div>
-  <div id="uiEggs">🥚 0</div>
-  <div id="uiCry">💎 10</div>
+
+<div class="topbar">
+  <div class="res"><span>🪙</span><span id="uiCoins">500</span></div>
+  <div class="res"><span>🥚</span><span id="uiEggs">0</span></div>
+  <div class="res"><span>💎</span><span id="uiCry">10</span></div>
 </div>
-<div class="map" id="map">
-  <div class="coop" style="top:20%; left:10%;" onclick="openModal(0)">🐔<span id="lbl0">Пусто</span></div>
-  <div class="coop" style="top:50%; left:50%;" onclick="openModal(1)">🐔<span id="lbl1">Пусто</span></div>
+
+<div class="map-wrap">
+  <div id="map"></div>
 </div>
-<div class="menu">
-  <button onclick="alert('В разработке')">🛒 Магазин</button>
-  <button onclick="alert('В разработке')">⬆️ Улучшения</button>
+
+<div class="bottombar">
+  <button class="bbtn" onclick="alert('Магазин скоро появится!')"><span class="ic">🛒</span>Магазин</button>
+  <button class="bbtn" onclick="alert('Улучшения скоро!')"><span class="ic">⬆️</span>Улучшения</button>
 </div>
-<div id="modal"><div class="box"><h2 id="mTitle"></h2><p id="mText"></p><button onclick="collect()">Собрать яйца</button><button class="close" onclick="closeModal()">Закрыть</button></div></div>
+
+<div id="modal">
+  <div class="box">
+    <h2 id="mTitle">Курятник</h2>
+    <p id="mText">Готово к сбору</p>
+    <button onclick="collect()">Собрать яйца</button>
+    <button class="close" onclick="closeModal()">Закрыть</button>
+  </div>
+</div>
+
 <script>
   let coins = 500, eggs = [0, 0], currentCoop = 0;
   
-  function updateUI() {
-    document.getElementById('uiCoins').innerText = "🪙 " + Math.floor(coins);
-    document.getElementById('uiEggs').innerText = "🥚 " + Math.floor(eggs[0] + eggs[1]);
-    document.getElementById('lbl0').innerText = Math.floor(eggs[0]) + " шт";
-    document.getElementById('lbl1').innerText = Math.floor(eggs[1]) + " шт";
+  // Настройки карты (5x5 клеток)
+  const GRID = 5, TILE = 90, OFFSET = 160;
+  const mapEl = document.getElementById('map');
+  
+  // Два наших курятника и их координаты (x, y)
+  const coops = [
+    { x: 1, y: 2 }, 
+    { x: 3, y: 1 }
+  ];
+
+  function isoPos(x, y) {
+    // Формула изометрии
+    return { left: (x - y) * (TILE / 2) + OFFSET, top: (x + y) * (TILE / 4) + OFFSET / 2 };
   }
 
+  function renderMap() {
+    mapEl.innerHTML = '';
+    mapEl.style.width = (GRID * TILE + OFFSET * 2) + 'px';
+    mapEl.style.height = (GRID * TILE + OFFSET * 2) + 'px';
+
+    // Рисуем траву
+    for (let y = 0; y < GRID; y++) {
+      for (let x = 0; x < GRID; x++) {
+        const p = isoPos(x, y);
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+        tile.style.left = p.left + 'px';
+        tile.style.top = p.top + 'px';
+        mapEl.appendChild(tile);
+      }
+    }
+
+    // Рисуем курятники
+    coops.forEach((c, i) => {
+      const p = isoPos(c.x, c.y);
+      const div = document.createElement('div');
+      div.className = 'building';
+      div.style.left = p.left + 'px';
+      div.style.top = p.top + 'px';
+      div.onclick = () => openModal(i);
+      
+      div.innerHTML = `
+        <div class="body">
+          <div class="emoji">🐔</div>
+          <div class="lvl">1</div>
+          <div class="status">${Math.floor(eggs[i])} 🥚</div>
+        </div>
+      `;
+      mapEl.appendChild(div);
+    });
+  }
+
+  function updateUI() {
+    document.getElementById('uiCoins').innerText = Math.floor(coins);
+    document.getElementById('uiEggs').innerText = Math.floor(eggs[0] + eggs[1]);
+    document.getElementById('uiCry').innerText = "10";
+    
+    // Обновляем плашки на домиках
+    const statuses = document.querySelectorAll('.status');
+    if(statuses.length === 2) {
+        statuses[0].innerText = Math.floor(eggs[0]) + " 🥚";
+        statuses[1].innerText = Math.floor(eggs[1]) + " 🥚";
+    }
+  }
+
+  // Яйца капают каждую секунду
   setInterval(() => {
-    eggs[0] += 0.2; eggs[1] += 0.2;
+    eggs[0] += 0.5; 
+    eggs[1] += 0.5;
     updateUI();
   }, 1000);
 
@@ -56,17 +148,24 @@
     document.getElementById('modal').style.display = 'flex';
   }
 
-  function closeModal() { document.getElementById('modal').style.display = 'none'; }
+  function closeModal() { 
+    document.getElementById('modal').style.display = 'none'; 
+  }
 
   function collect() {
     let amount = Math.floor(eggs[currentCoop]);
-    if (amount === 0) return alert("Пока пусто!");
+    if (amount === 0) return alert("Пока пусто, подожди!");
     eggs[currentCoop] = 0;
     coins += amount * 10;
-    updateUI(); closeModal(); alert("Собрано " + amount + " яиц!");
+    updateUI(); 
+    closeModal(); 
+    alert("Собрано " + amount + " яиц!");
   }
 
-  let tg = window.Telegram?.WebApp; if (tg) { tg.ready(); tg.expand(); }
+  let tg = window.Telegram?.WebApp; 
+  if (tg) { tg.ready(); tg.expand(); }
+  
+  renderMap();
   updateUI();
 </script>
 </body>

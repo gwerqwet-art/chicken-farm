@@ -16,6 +16,10 @@
             --danger: #ff453a;
         }
 
+        * {
+            box-sizing: border-box;
+        }
+
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             background-color: var(--bg-color);
@@ -26,9 +30,9 @@
             flex-direction: column;
             align-items: center;
             height: 100vh;
-            box-sizing: border-box;
             user-select: none;
             -webkit-user-select: none;
+            overflow: hidden; /* Запрещаем скролл страницы */
         }
 
         .header {
@@ -39,6 +43,7 @@
             margin-bottom: 20px;
             font-weight: bold;
             font-size: 18px;
+            flex-shrink: 0;
         }
 
         .balance-badge {
@@ -51,8 +56,8 @@
         }
 
         .game-area {
-            width: 280px;
-            height: 280px;
+            width: 250px;
+            height: 250px;
             background: var(--card-bg);
             border-radius: 30px;
             display: flex;
@@ -61,11 +66,11 @@
             font-size: 80px;
             margin-bottom: 20px;
             box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
-            transition: transform 0.3s ease;
+            flex-shrink: 0;
         }
 
         .game-area.spinning {
-            animation: spin 0.5s linear infinite;
+            animation: spin 0.4s linear infinite;
         }
 
         @keyframes spin {
@@ -79,11 +84,12 @@
             flex-direction: column;
             gap: 15px;
             margin-top: auto;
+            padding-bottom: 20px;
         }
 
         .difficulty-selector {
             display: flex;
-            gap: 8px;
+            gap: 5px;
             background: var(--card-bg);
             padding: 5px;
             border-radius: 12px;
@@ -91,13 +97,13 @@
 
         .diff-btn {
             flex: 1;
-            padding: 10px;
+            padding: 10px 5px;
             background: transparent;
             border: none;
             color: #888;
             border-radius: 8px;
             font-weight: bold;
-            font-size: 14px;
+            font-size: 13px;
             cursor: pointer;
             transition: all 0.2s;
         }
@@ -109,7 +115,7 @@
 
         .bet-row {
             display: flex;
-            gap: 10px;
+            gap: 8px;
         }
 
         .bet-input {
@@ -123,6 +129,7 @@
             font-size: 18px;
             font-weight: bold;
             outline: none;
+            width: 100px; /* Ограничиваем ширину */
         }
 
         .bet-input:focus {
@@ -137,6 +144,7 @@
             padding: 0 15px;
             font-weight: bold;
             cursor: pointer;
+            font-size: 14px;
         }
 
         .play-btn {
@@ -148,7 +156,8 @@
             font-size: 18px;
             font-weight: bold;
             cursor: pointer;
-            transition: opacity 0.2s;
+            transition: opacity 0.2s, transform 0.1s;
+            width: 100%;
         }
 
         .play-btn:active {
@@ -159,16 +168,18 @@
             background: #3a3a3c;
             color: #888;
             cursor: not-allowed;
+            transform: none;
         }
 
         .result {
-            height: 30px;
-            margin-top: 10px;
+            height: 25px;
+            margin-bottom: 10px;
             font-weight: bold;
-            font-size: 18px;
+            font-size: 16px;
             text-align: center;
-            transition: opacity 0.3s;
             opacity: 0;
+            transition: opacity 0.3s;
+            flex-shrink: 0;
         }
 
         .result.show {
@@ -193,6 +204,7 @@
     <div class="result" id="result-text"></div>
 
     <div class="controls">
+        <!-- Убрали inline onclick, добавим классы для поиска -->
         <div class="difficulty-selector">
             <button class="diff-btn active" data-diff="easy" data-mult="1.08">Легкая (x1.08)</button>
             <button class="diff-btn" data-diff="medium" data-mult="1.22">Средняя (x1.22)</button>
@@ -201,28 +213,42 @@
         
         <div class="bet-row">
             <input type="number" id="bet-amount" class="bet-input" value="10" min="1" step="1">
-            <button class="quick-btn" onclick="setBet('half')">½</button>
-            <button class="quick-btn" onclick="setBet('max')">MAX</button>
+            <button class="quick-btn" id="btn-half">½</button>
+            <button class="quick-btn" id="btn-max">MAX</button>
         </div>
         
-        <button id="play-btn" class="play-btn" onclick="playGame()">Начать игру</button>
+        <button id="play-btn" class="play-btn">Начать игру</button>
     </div>
 
     <script>
         // ==========================================
-        // ИНИЦИАЛИЗАЦИЯ И БАЗА ДАННЫХ (localStorage)
+        // БЕЗОПАСНАЯ ИНИЦИАЛИЗАЦИЯ TELEGRAM
         // ==========================================
-        const tg = window.Telegram.WebApp;
-        tg.expand();
+        // Проверяем, есть ли объект Telegram WebApp
+        const tg = window.Telegram?.WebApp;
+        
+        // Функция для безопасного вызова вибрации
+        function haptic(type, style) {
+            if (tg && tg.HapticFeedback) {
+                try {
+                    if (type === 'impact') tg.HapticFeedback.impactOccurred(style || 'light');
+                    if (type === 'notification') tg.HapticFeedback.notificationOccurred(style || 'success');
+                } catch (e) {
+                    console.log("Haptic error:", e);
+                }
+            }
+        }
 
-        // Получаем ID пользователя (или создаем тестового, если открыто в браузере)
-        const user = tg.initDataUnsafe?.user;
+        // Если открыто в Telegram - разворачиваем
+        if (tg) {
+            tg.expand();
+        }
+
+        // Получаем ID пользователя
+        const user = tg?.initDataUnsafe?.user;
         const userId = user ? user.id : "test_user_123";
         
-        // Ключ для сохранения баланса именно этого пользователя
         const STORAGE_KEY = `rubup_balance_${userId}`;
-
-        // Получаем баланс из памяти или ставим 100 по умолчанию
         let userStars = parseInt(localStorage.getItem(STORAGE_KEY)) || 100;
 
         // DOM элементы
@@ -231,80 +257,87 @@
         const resultText = document.getElementById('result-text');
         const gameDisplay = document.getElementById('game-display');
         const betInput = document.getElementById('bet-amount');
+        const btnHalf = document.getElementById('btn-half');
+        const btnMax = document.getElementById('btn-max');
 
-        // Переменные игры
         let currentMultiplier = 1.08;
-        let currentWinChance = 0.45; // Шанс выигрыша 45% для легкой сложности
-
-        // Инициализация UI
-        updateUI();
+        let currentWinChance = 0.45;
+        let isPlaying = false;
 
         function updateUI() {
             starsDisplay.innerText = userStars;
             localStorage.setItem(STORAGE_KEY, userStars);
         }
 
+        // Инициализация
+        updateUI();
+
         // ==========================================
-        // ЛОГИКА ИНТЕРФЕЙСА
+        // ОБРАБОТЧИКИ СОБЫТИЙ (Event Listeners)
         // ==========================================
-        
+
         // Выбор сложности
         document.querySelectorAll('.diff-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
+                if (isPlaying) return; // Не даем менять во время игры
+                
                 document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
-                e.target.classList.add('active');
+                e.currentTarget.classList.add('active');
                 
-                currentMultiplier = parseFloat(e.target.dataset.mult);
+                currentMultiplier = parseFloat(e.currentTarget.dataset.mult);
                 
-                // Настраиваем шанс выигрыша в зависимости от сложности
-                if (e.target.dataset.diff === 'easy') currentWinChance = 0.45;
-                if (e.target.dataset.diff === 'medium') currentWinChance = 0.30;
-                if (e.target.dataset.diff === 'hard') currentWinChance = 0.15;
+                if (e.currentTarget.dataset.diff === 'easy') currentWinChance = 0.45;
+                if (e.currentTarget.dataset.diff === 'medium') currentWinChance = 0.30;
+                if (e.currentTarget.dataset.diff === 'hard') currentWinChance = 0.15;
                 
-                tg.HapticFeedback.impactOccurred('light');
+                haptic('impact', 'light');
             });
         });
 
-        // Кнопки быстрой ставки
-        function setBet(type) {
-            if (type === 'half') {
-                betInput.value = Math.max(1, Math.floor(userStars / 2));
-            } else if (type === 'max') {
-                betInput.value = userStars;
-            }
-            tg.HapticFeedback.impactOccurred('light');
-        }
+        // Кнопка 1/2
+        btnHalf.addEventListener('click', () => {
+            if (isPlaying) return;
+            betInput.value = Math.max(1, Math.floor(userStars / 2));
+            haptic('impact', 'light');
+        });
 
-        // ==========================================
-        // ИГРОВАЯ ЛОГИКА
-        // ==========================================
-        function playGame() {
+        // Кнопка MAX
+        btnMax.addEventListener('click', () => {
+            if (isPlaying) return;
+            betInput.value = userStars;
+            haptic('impact', 'light');
+        });
+
+        // Кнопка Играть
+        playBtn.addEventListener('click', () => {
+            if (isPlaying) return;
+
             const bet = parseInt(betInput.value);
 
-            // Валидация
-            if (!bet || bet < 1) {
-                tg.showAlert("Введите корректную ставку (минимум 1)");
+            if (isNaN(bet) || bet < 1) {
+                if (tg && tg.showAlert) tg.showAlert("Введите корректную ставку (минимум 1)");
+                else alert("Введите корректную ставку (минимум 1)");
                 return;
             }
+            
             if (bet > userStars) {
-                tg.showAlert("Недостаточно звезд!");
-                tg.HapticFeedback.notificationOccurred('error');
+                if (tg && tg.showAlert) tg.showAlert("Недостаточно звезд!");
+                else alert("Недостаточно звезд!");
+                haptic('notification', 'error');
                 return;
             }
 
-            // Блокировка кнопки и анимация
+            // Начинаем игру
+            isPlaying = true;
             playBtn.disabled = true;
             playBtn.innerText = "Играем...";
             resultText.classList.remove('show', 'win', 'lose');
             gameDisplay.classList.add('spinning');
             gameDisplay.innerText = "🎰";
 
-            // Имитация задержки сервера (чтобы игрок не мог спамить)
+            // Задержка для анимации
             setTimeout(() => {
-                // Списываем ставку
                 userStars -= bet;
-                
-                // Генерация результата
                 const isWin = Math.random() < currentWinChance;
                 let winAmount = 0;
 
@@ -313,31 +346,28 @@
                     userStars += winAmount;
                 }
 
-                // Обновляем баланс
                 updateUI();
-
-                // Останавливаем анимацию
                 gameDisplay.classList.remove('spinning');
 
-                // Показываем результат
                 if (isWin) {
                     gameDisplay.innerText = "🎉";
                     resultText.innerText = `ВЫИГРЫШ! +${winAmount} ⭐`;
                     resultText.className = "result show win";
-                    tg.HapticFeedback.notificationOccurred('success');
+                    haptic('notification', 'success');
                 } else {
                     gameDisplay.innerText = "💀";
                     resultText.innerText = `Проигрыш -${bet} ⭐`;
                     resultText.className = "result show lose";
-                    tg.HapticFeedback.notificationOccurred('error');
+                    haptic('notification', 'error');
                 }
 
                 // Возвращаем кнопку
+                isPlaying = false;
                 playBtn.disabled = false;
                 playBtn.innerText = "Начать игру";
 
-            }, 800); // Задержка 0.8 секунды
-        }
+            }, 800);
+        });
     </script>
 </body>
 </html>

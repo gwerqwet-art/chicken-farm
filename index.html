@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Farm Island</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <!-- Верхняя панель ресурсов -->
+        <header class="top-bar">
+            <div class="resource-bubble" id="coins-bubble">
+                <span class="icon">🪙</span>
+                <span id="coins-count">0</span>
+            </div>
+            <div class="resource-bubble" id="stars-bubble">
+                <span class="icon">⭐</span>
+                <span id="stars-count">0</span>
+            </div>
+            <button id="btn-donate" class="donate-btn">⭐ Донат</button>
+        </header>
+
+        <!-- Игровое поле (изометрия) -->
+        <main id="world" class="isometric-world">
+            <!-- Сетка для строительства -->
+            <div id="grid-layer"></div>
+            <!-- Слой с постройками -->
+            <div id="buildings-layer"></div>
+            <!-- Слой с пузырями (урожай) -->
+            <div id="bubbles-layer"></div>
+        </main>
+
+        <!-- Нижняя панель -->
+        <footer class="bottom-bar">
+            <button id="btn-build" class="action-btn">🏗️ Строить</button>
+            <button id="btn-upgrade" class="action-btn">⬆️ Улучшить</button>
+            <button id="btn-reset" class="action-btn small">🔄 Сброс</button>
+        </footer>
+    </div>
+
+    <!-- Модальное окно доната -->
+    <div id="donate-modal" class="modal hidden">
+        <div class="modal-content">
+            <h2>Telegram Stars</h2>
+            <p>Покупка кристаллов за звезды.</p>
+            <div class="star-packs">
+                <button class="star-pack" data-amount="100" data-stars="50">100 💎 за 50 ⭐</button>
+                <button class="star-pack" data-amount="500" data-stars="200">500 💎 за 200 ⭐</button>
+            </div>
+            <button id="close-donate" class="close-btn">Закрыть</button>
+        </div>
+    </div>
+
+    <script src="telegram.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>

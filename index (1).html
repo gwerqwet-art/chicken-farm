@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif}
+ canvas{display:block;touch-action:none}
+ /* Цвета берутся из темы Telegram, есть запасные значения */
+ .panel{position:fixed;left:12px;right:12px;padding:10px;border-radius:18px;
+   background:var(--tg-theme-bg-color,#e8fbf7);color:var(--tg-theme-text-color,#06343d)}
+ #hud{top:calc(10px + env(safe-area-inset-top));text-align:center}
+ #bar{bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px}
+ button{flex:1;border:0;border-radius:12px;padding:10px 4px;font:inherit;
+   background:var(--tg-theme-secondary-bg-color,#cdeee8);color:inherit}
+ button[aria-pressed=true]{background:var(--tg-theme-button-color,#e8558f);color:var(--tg-theme-button-text-color,#fff)}
+</style>
+</head>
+<body>
+<div id="hud" class="panel" aria-live="polite"></div>
+<div id="bar" class="panel"></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+// Экономика и сохранение. Не зависит от графики.
+const CROPS = {
+    algae: { name: 'Водоросли', cost: 0, reward: 5, ms: 20_000, color: 0x3fbf5f },
+    coral: { name: 'Кораллы', cost: 20, reward: 50, ms: 90_000, color: 0xff6f61 },
+    pearl: { name: 'Жемчуг', cost: 60, reward: 160, ms: 300_000, color: 0xf4f0ff },
+};
+const KEY = 'puzyrgrad.save';
+const fresh = () => ({ v: 1, coins: 20, plots: Array.from({ length: 6 }, () => ({ crop: null, plantedAt: 0 })) });
+function load() {
+    try {
+        const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+        if (s?.v === 1 && Array.isArray(s.plots) && s.plots.length === 6)
+            return s;
+    }
+    catch { /* повреждённое или недоступное хранилище */ }
+    return fresh();
+}
+function save(s) {
+    try {
+        localStorage.setItem(KEY, JSON.stringify(s));
+    }
+    catch { /* квота / приватный режим */ }
+}
+// Офлайн-прогресс: храним время посадки, а не остаток таймера
+function progress(p, now = Date.now()) {
+    return p.crop ? Math.min(1, Math.max(0, (now - p.plantedAt) / CROPS[p.crop].ms)) : 0;
+}
+// Тап по грядке: посадить или собрать. Возвращает true, если что-то изменилось
+function tapPlot(s, i, selected) {
+    const p = s.plots[i];
+    if (!p.crop) {
+        if (s.coins < CROPS[selected].cost)
+            return false;
+        s.coins -= CROPS[selected].cost;
+        p.crop = selected;
+        p.plantedAt = Date.now();
+    }
+    else if (progress(p) >= 1) {
+        s.coins += CROPS[p.crop].reward;
+        p.crop = null;
+    }
+    else
+        return false;
+    save(s);
+    return true;
+}
+
+
+const uTime = { value: 0 };
+// Каустика встраивается в стандартный материал, поэтому тени и туман сохраняются
+function withCaustics(mat) {
+    mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = uTime;
+        sh.vertexShader = 'varying vec2 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(transformed,1.0)).xz;');
+        sh.fragmentShader = `
+      uniform float uTime; varying vec2 vW;
+      float caustic(vec2 p){
+        // три итерации искажения дают сетку световых «жилок»
+        for(int i=1;i<4;i++){
+          float f=float(i);
+          p+=vec2(sin(p.y*1.3+uTime*.6*f), cos(p.x*1.1-uTime*.5*f))/f;
+        }
+        return pow(1.0-abs(sin(p.x+p.y)), 14.0);
+      }
+    ` + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb += vec3(.12,.28,.3) * caustic(vW*0.9);');
+    };
+    return mat;
+}
+// Постобработка: преломление воды и мягкие лучи света
+const waterPass = (map) => new THREE.ShaderMaterial({
+    uniforms: { map: { value: map }, uTime },
+    depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+    fragmentShader: `
+    uniform sampler2D map; uniform float uTime; varying vec2 vUv;
+    void main(){
+      vec2 d = vec2(sin(vUv.y*18.+uTime*1.4), cos(vUv.x*14.+uTime*1.1))*.0025;
+      vec3 c = texture2D(map, vUv+d).rgb;
+      float x = vUv.x + (1.-vUv.y)*.25;
+      float ray = pow(max(0., sin(x*17.+uTime*.3)*sin(x*7.-uTime*.2)), 2.);
+      c += vec3(.12,.3,.32) * ray * smoothstep(.25,1.,vUv.y);
+      gl_FragColor = vec4(c,1.);
+      #include <colorspace_fragment>
+    }`,
+});
+
+
+
+
+function createScene() {
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.prepend(renderer.domElement);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1585a3);
+    scene.fog = new THREE.Fog(0x1585a3, 15, 29);
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
+    camera.position.set(0, 11, 11);
+    camera.lookAt(0, 0.3, -0.3);
+    scene.add(new THREE.HemisphereLight(0xd8fbff, 0x4a6a70, 1.7));
+    const sun = new THREE.DirectionalLight(0xfff1d0, 2);
+    sun.position.set(4, 9, 5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.bias = -0.001;
+    Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
+    scene.add(sun);
+    const mats = new Map();
+    const std = (c) => mats.get(c) ?? mats.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.65 })).get(c);
+    const ball = new THREE.SphereGeometry(1, 24, 18);
+    const add = (parent, g, c, x = 0, y = 0, z = 0) => {
+        const o = new THREE.Mesh(g, std(c));
+        o.position.set(x, y, z);
+        o.castShadow = o.receiveShadow = true;
+        parent.add(o);
+        return o;
+    };
+    // Эллипсоид: основной «кирпичик» персонажа и декора
+    const blob = (p, c, x, y, z, sx, sy = sx, sz = sx) => {
+        const o = add(p, ball, c, x, y, z);
+        o.scale.set(sx, sy, sz);
+        return o;
+    };
+    const stick = (p, c, x, y, z, r, len, tilt = 0) => {
+        const o = add(p, new THREE.CapsuleGeometry(r, len, 4, 10), c, x, y, z);
+        o.rotation.z = tilt;
+        return o;
+    };
+    const group = (p, x = 0, y = 0, z = 0) => {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        p.add(g);
+        return g;
+    };
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), withCaustics(new THREE.MeshStandardMaterial({ color: 0xd9c39a, roughness: 1 })));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+    // ===== Бульбо =====
+    const SKIN = 0x7fe0bd, GILL = 0xff6f81, SHIRT = 0xf06b9f, DENIM = 0x356a9c, DARK = 0x13262e, HAT = 0xe9b949;
+    const hero = group(scene, 0, 0, -2.7);
+    hero.scale.setScalar(1.25);
+    for (const s of [-1, 1]) {
+        stick(hero, SKIN, s * 0.22, 0.22, 0, 0.13, 0.2);
+        blob(hero, DARK, s * 0.23, 0.07, 0.1, 0.17, 0.09, 0.24);
+    }
+    blob(hero, DENIM, 0, 0.55, 0, 0.44, 0.34, 0.36);
+    blob(hero, SHIRT, 0, 0.86, 0, 0.42, 0.34, 0.34);
+    add(hero, new THREE.BoxGeometry(0.4, 0.3, 0.1), DENIM, 0, 0.76, 0.32);
+    for (const s of [-1, 1])
+        blob(hero, HAT, s * 0.15, 0.9, 0.38, 0.04);
+    const arms = [-1, 1].map((s) => {
+        const a = group(hero, s * 0.4, 1, 0);
+        stick(a, SHIRT, s * 0.1, -0.08, 0, 0.12, 0.14, s * 0.8);
+        stick(a, SKIN, s * 0.24, -0.25, 0, 0.08, 0.18, s * 0.5);
+        blob(a, SKIN, s * 0.3, -0.4, 0, 0.11);
+        return a;
+    });
+    const head = group(hero, 0, 1.62, 0);
+    blob(head, SKIN, 0, 0, 0, 0.78, 0.6, 0.62);
+    for (const s of [-1, 1]) {
+        blob(head, 0xffffff, s * 0.3, 0.07, 0.52, 0.17, 0.2, 0.11);
+        blob(head, DARK, s * 0.29, 0.06, 0.62, 0.1, 0.13, 0.05);
+        blob(head, 0xffffff, s * 0.26, 0.12, 0.67, 0.035);
+        blob(head, 0xff9db0, s * 0.5, -0.14, 0.47, 0.13, 0.08, 0.07);
+        for (let k = 0; k < 3; k++) {
+            const g = group(head, s * 0.68, 0.24 - k * 0.22, -0.05);
+            g.rotation.z = s * (0.55 - k * 0.45);
+            const stalk = stick(g, GILL, s * 0.24, 0, 0, 0.055, 0.34, Math.PI / 2);
+            stalk.castShadow = false;
+            for (let j = 0; j < 3; j++)
+                blob(g, GILL, s * (0.2 + j * 0.14), 0, 0, 0.1 - j * 0.012);
+        }
+    }
+    const smile = add(head, new THREE.TorusGeometry(0.15, 0.028, 8, 20, Math.PI), DARK, 0, -0.14, 0.61);
+    smile.rotation.z = Math.PI;
+    add(head, new THREE.CylinderGeometry(0.62, 0.62, 0.07, 28), HAT, 0, 0.55, -0.08);
+    blob(head, HAT, 0, 0.6, -0.08, 0.35, 0.27, 0.35);
+    add(head, new THREE.CylinderGeometry(0.355, 0.36, 0.09, 28), SHIRT, 0, 0.64, -0.08);
+    // ===== Декор: домик-ракушка, камни, водоросли =====
+    const home = group(scene, -1.9, 0, -5.4);
+    blob(home, 0xf29e8e, 0, 0.2, 0, 1.4, 1.5, 1.1);
+    blob(home, DARK, 0.2, 0.45, 1, 0.35, 0.55, 0.15);
+    blob(home, 0x9eeaf2, -0.65, 0.95, 0.85, 0.23);
+    const weeds = [];
+    for (const [x, z] of [[-3, -2], [3, -3], [2.4, -5], [-3.1, 2.5], [3.1, 1.5], [1.1, -6]]) {
+        const w = group(scene, x, 0, z);
+        weeds.push(w);
+        for (let k = 0; k < 3; k++)
+            stick(w, k % 2 ? 0x2fa36b : 0x45bd7a, (k - 1) * 0.25, 0.6 + k * 0.15, 0, 0.09, 1 + k * 0.3, (1 - k) * 0.2);
+        blob(scene, 0x7d8f96, x + 0.4, 0.1, z + 0.3, 0.4, 0.25, 0.35);
+    }
+    // ===== Грядки и культуры =====
+    const plant = (id, p) => {
+        if (id === 'algae')
+            for (let k = 0; k < 7; k++) {
+                const a = k * 0.9, r = k ? 0.3 : 0;
+                stick(p, k % 2 ? 0x37b45c : 0x6fd36a, Math.cos(a) * r, 0.38, Math.sin(a) * r, 0.07, 0.45 + (k % 3) * 0.15, Math.cos(a) * 0.3);
+            }
+        else if (id === 'coral')
+            for (let k = -2; k <= 2; k++) {
+                const h = 0.75 - Math.abs(k) * 0.12;
+                stick(p, 0xff6b5e, k * 0.17, h / 2, 0, 0.09, h, -k * 0.32);
+                blob(p, 0xffa08f, k * 0.17 * 1.9, h * 0.95 + 0.05, 0, 0.12);
+            }
+        else {
+            blob(p, 0xb985d6, 0, 0.08, 0, 0.55, 0.14, 0.45);
+            const lid = blob(p, 0xcf9fe8, 0, 0.38, -0.34, 0.55, 0.12, 0.45);
+            lid.rotation.x = -1;
+            blob(p, 0xfffaf2, 0, 0.38, 0.05, 0.25);
+        }
+    };
+    const plots = Array.from({ length: 6 }, (_, i) => {
+        const g = group(scene, (i % 2) * 2.2 - 1.1, 0, Math.floor(i / 2) * 2.1 - 0.4);
+        g.userData.i = i;
+        add(g, new THREE.CylinderGeometry(0.88, 0.96, 0.22, 28), 0x8a5a44, 0, 0.11, 0);
+        for (let k = 0; k < 14; k++)
+            blob(g, k % 2 ? 0xb9c4c6 : 0x93a4a9, Math.cos(k * 0.449) * 0.9, 0.18, Math.sin(k * 0.449) * 0.9, 0.17, 0.12, 0.17);
+        return { g, crop: null, plant: group(g, 0, 0.22, 0) };
+    });
+    // Пузырьки: фоновые всплывают постоянно
+    const glass = new THREE.MeshBasicMaterial({ color: 0xdffcff, transparent: true, opacity: 0.35, depthWrite: false });
+    const bubbles = Array.from({ length: 24 }, (_, i) => {
+        const b = new THREE.Mesh(ball, glass);
+        b.scale.setScalar(0.04 + (i % 4) * 0.025);
+        scene.add(b);
+        return b;
+    });
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    const post = new THREE.Scene(), postCam = new THREE.Camera();
+    post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), waterPass(target.texture)));
+    let quality = 2;
+    function resize() {
+        const w = innerWidth, h = innerHeight;
+        renderer.setPixelRatio(Math.min(devicePixelRatio, [0.75, 1, 1.5][quality]));
+        renderer.setSize(w, h);
+        const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+        target.setSize(size.x, size.y);
+        camera.aspect = w / h;
+        camera.fov = Math.max(34, THREE.MathUtils.radToDeg(2 * Math.atan(0.2 / camera.aspect)));
+        camera.updateProjectionMatrix();
+    }
+    function lowerQuality() {
+        if (quality === 0)
+            return;
+        quality--;
+        const s = [512, 512, 1024][quality];
+        sun.shadow.mapSize.set(s, s);
+        sun.shadow.map?.dispose();
+        sun.shadow.map = null;
+        resize();
+    }
+    addEventListener('resize', resize);
+    resize();
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    function pick(e) {
+        ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        let o = ray.intersectObjects(plots.map((p) => p.g))[0]?.object ?? null;
+        while (o && o.userData.i === undefined)
+            o = o.parent;
+        return o ? o.userData.i : null;
+    }
+    function render(state, t) {
+        state.plots.forEach((p, i) => {
+            const v = plots[i];
+            if (v.crop !== p.crop) {
+                v.crop = p.crop;
+                v.plant.clear();
+                if (p.crop)
+                    plant(p.crop, v.plant);
+            }
+            const k = progress(p);
+            v.plant.scale.setScalar(0.35 + 0.65 * k);
+            v.plant.position.y = 0.22 + (k >= 1 ? Math.abs(Math.sin(t * 3 + i)) * 0.15 : 0);
+        });
+        hero.position.y = Math.sin(t * 1.5) * 0.06;
+        head.rotation.z = Math.sin(t * 0.9) * 0.06;
+        arms[1].rotation.z = 0.5 + Math.sin(t * 4) * 0.35; // машет рукой
+        weeds.forEach((w, i) => (w.rotation.z = Math.sin(t + i) * 0.12));
+        bubbles.forEach((b, i) => b.position.set(((i * 1.7) % 7) - 3.5 + Math.sin(t + i) * 0.15, (t * (0.4 + (i % 3) * 0.2) + i * 0.7) % 6, ((i * 2.3) % 10) - 6));
+        renderer.setRenderTarget(target);
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        renderer.render(post, postCam);
+    }
+    return { canvas: renderer.domElement, pick, render, lowerQuality };
+}
+
+
+
+
+const tg = window.Telegram?.WebApp;
+tg?.ready();
+tg?.expand();
+const state = load();
+const scene = createScene();
+const hud = document.getElementById('hud'), bar = document.getElementById('bar');
+let selected = 'algae';
+for (const id of Object.keys(CROPS)) {
+    const b = document.createElement('button');
+    b.textContent = `${CROPS[id].name} · ${CROPS[id].cost}`;
+    b.setAttribute('aria-pressed', String(id === selected));
+    b.onclick = () => {
+        selected = id;
+        [...bar.children].forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+    };
+    bar.append(b);
+}
+scene.canvas.addEventListener('pointerdown', (e) => {
+    const i = scene.pick(e);
+    if (i !== null && tapPlot(state, i, selected))
+        tg?.HapticFeedback?.impactOccurred('light');
+    updateHud();
+});
+function updateHud() {
+    const ready = state.plots.filter((p) => progress(p) >= 1).length;
+    hud.textContent = `Пузырьград · монеты: ${state.coins} · готово: ${ready}`;
+}
+// Игровой цикл: не чаще 60 кадров, авто-понижение качества
+const FRAME = 1000 / 60;
+let last = 0, acc = 0, frames = 0, hudAt = 0;
+function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = now - last;
+    if (dt < FRAME - 1)
+        return;
+    last = now;
+    uTime.value = now / 1000;
+    scene.render(state, uTime.value);
+    if (now - hudAt > 500) {
+        hudAt = now;
+        updateHud();
+    }
+    if (dt < 250) {
+        acc += dt;
+        frames++;
+    } // паузы вкладки не учитываем
+    if (frames >= 120) {
+        if (acc / frames > 24)
+            scene.lowerQuality();
+        acc = frames = 0;
+    }
+}
+requestAnimationFrame(loop);
+document.addEventListener('visibilitychange', () => { if (document.hidden)
+    save(state); });
+
+</script>
+</body>
+</html>

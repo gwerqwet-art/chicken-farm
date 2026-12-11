@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+ html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif}
+ canvas{display:block;touch-action:none}
+ /* Цвета берутся из темы Telegram, есть запасные значения */
+ .panel{position:fixed;left:12px;right:12px;padding:10px;border-radius:18px;
+   background:var(--tg-theme-bg-color,#e8fbf7);color:var(--tg-theme-text-color,#06343d)}
+ #hud{top:calc(10px + env(safe-area-inset-top));text-align:center}
+ #bar{bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px}
+ button{flex:1;border:0;border-radius:12px;padding:10px 4px;font:inherit;
+   background:var(--tg-theme-secondary-bg-color,#cdeee8);color:inherit}
+ button[aria-pressed=true]{background:var(--tg-theme-button-color,#e8558f);color:var(--tg-theme-button-text-color,#fff)}
+</style>
+</head>
+<body>
+<div id="hud" class="panel" aria-live="polite"></div>
+<div id="bar" class="panel"></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+// Экономика и сохранение. Не зависит от графики.
+const CROPS = {
+    algae: { name: 'Водоросли', cost: 0, reward: 5, ms: 20_000, color: 0x3fbf5f },
+    coral: { name: 'Кораллы', cost: 20, reward: 50, ms: 90_000, color: 0xff6f61 },
+    pearl: { name: 'Жемчуг', cost: 60, reward: 160, ms: 300_000, color: 0xf4f0ff },
+};
+const KEY = 'puzyrgrad.save';
+const fresh = () => ({ v: 1, coins: 20, plots: Array.from({ length: 6 }, () => ({ crop: null, plantedAt: 0 })) });
+function load() {
+    try {
+        const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+        if (s?.v === 1 && Array.isArray(s.plots) && s.plots.length === 6)
+            return s;
+    }
+    catch { /* повреждённое или недоступное хранилище */ }
+    return fresh();
+}
+function save(s) {
+    try {
+        localStorage.setItem(KEY, JSON.stringify(s));
+    }
+    catch { /* квота / приватный режим */ }
+}
+// Офлайн-прогресс: храним время посадки, а не остаток таймера
+function progress(p, now = Date.now()) {
+    return p.crop ? Math.min(1, Math.max(0, (now - p.plantedAt) / CROPS[p.crop].ms)) : 0;
+}
+// Тап по грядке: посадить или собрать. Возвращает true, если что-то изменилось
+function tapPlot(s, i, selected) {
+    const p = s.plots[i];
+    if (!p.crop) {
+        if (s.coins < CROPS[selected].cost)
+            return false;
+        s.coins -= CROPS[selected].cost;
+        p.crop = selected;
+        p.plantedAt = Date.now();
+    }
+    else if (progress(p) >= 1) {
+        s.coins += CROPS[p.crop].reward;
+        p.crop = null;
+    }
+    else
+        return false;
+    save(s);
+    return true;
+}
+
+
+const uTime = { value: 0 };
+// Каустика встраивается в стандартный материал, поэтому тени и туман сохраняются
+function withCaustics(mat) {
+    mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = uTime;
+        sh.vertexShader = 'varying vec2 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(transformed,1.0)).xz;');
+        sh.fragmentShader = `
+      uniform float uTime; varying vec2 vW;
+      float caustic(vec2 p){
+        // три итерации искажения дают сетку световых «жилок»
+        for(int i=1;i<4;i++){
+          float f=float(i);
+          p+=vec2(sin(p.y*1.3+uTime*.6*f), cos(p.x*1.1-uTime*.5*f))/f;
+        }
+        return pow(1.0-abs(sin(p.x+p.y)), 6.0);
+      }
+    ` + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb += vec3(.25,.55,.5) * caustic(vW*1.4);');
+    };
+    return mat;
+}
+// Постобработка: преломление воды и мягкие лучи света
+const waterPass = (map) => new THREE.ShaderMaterial({
+    uniforms: { map: { value: map }, uTime },
+    depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+    fragmentShader: `
+    uniform sampler2D map; uniform float uTime; varying vec2 vUv;
+    void main(){
+      vec2 d = vec2(sin(vUv.y*18.+uTime*1.4), cos(vUv.x*14.+uTime*1.1))*.0025;
+      vec3 c = texture2D(map, vUv+d).rgb;
+      float x = vUv.x + (1.-vUv.y)*.25;
+      float ray = pow(max(0., sin(x*17.+uTime*.3)*sin(x*7.-uTime*.2)), 2.);
+      c += vec3(.12,.3,.32) * ray * smoothstep(.25,1.,vUv.y);
+      gl_FragColor = vec4(c,1.);
+      #include <colorspace_fragment>
+    }`,
+});
+
+
+
+
+function createScene() {
+    const renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance' });
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.prepend(renderer.domElement);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b6478);
+    scene.fog = new THREE.FogExp2(0x0b6478, 0.035);
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
+    camera.position.set(0, 10, 9);
+    camera.lookAt(0, 0, 0);
+    scene.add(new THREE.HemisphereLight(0xbff6ff, 0x24505a, 1.6));
+    const sun = new THREE.DirectionalLight(0xffffff, 2);
+    sun.position.set(4, 8, 3);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.bias = -0.001;
+    Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 });
+    scene.add(sun);
+    const std = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
+    const mesh = (g, m, x = 0, y = 0, z = 0, parent = scene) => {
+        const o = new THREE.Mesh(g, m);
+        o.position.set(x, y, z);
+        o.castShadow = true;
+        parent.add(o);
+        return o;
+    };
+    const floor = mesh(new THREE.PlaneGeometry(40, 40), withCaustics(std(0xc9ad78)));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    floor.castShadow = false;
+    // Шесть грядок 2×3 и растения на них
+    const bed = new THREE.CylinderGeometry(0.85, 0.95, 0.25, 20);
+    const bud = new THREE.IcosahedronGeometry(0.45, 1);
+    const plots = [], plants = [];
+    for (let i = 0; i < 6; i++) {
+        const x = (i % 2) * 2.2 - 1.1, z = Math.floor(i / 2) * 2.1 - 0.8;
+        const p = mesh(bed, std(0x6d4c41), x, 0.12, z);
+        p.receiveShadow = true;
+        p.userData.i = i;
+        plots.push(p);
+        plants.push(mesh(bud, std(0xffffff), x, 0.5, z));
+    }
+    // Бульбо: аксолотль-фермер в розовой рубашке (собран из примитивов)
+    const hero = new THREE.Group();
+    hero.position.set(0, 0, -3);
+    scene.add(hero);
+    const skin = std(0x8fe3c0), gill = std(0xff8a65), dark = std(0x10252b);
+    mesh(new THREE.CapsuleGeometry(0.4, 0.4, 4, 12), std(0xf28ab2), 0, 0.6, 0, hero);
+    const head = mesh(new THREE.SphereGeometry(0.55, 20, 16), skin, 0, 1.5, 0, hero);
+    head.scale.set(1.25, 0.85, 1);
+    for (const s of [-1, 1]) {
+        mesh(new THREE.SphereGeometry(0.08, 10, 8), dark, s * 0.25, 1.58, 0.52, hero);
+        for (let k = 0; k < 3; k++) {
+            const g = mesh(new THREE.CapsuleGeometry(0.06, 0.35, 3, 6), gill, s * 0.8, 1.8 - k * 0.22, 0, hero);
+            g.rotation.z = s * (-0.8 - k * 0.35);
+        }
+    }
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    const post = new THREE.Scene(), postCam = new THREE.Camera();
+    post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), waterPass(target.texture)));
+    // Качество: 0 — низкое, 2 — высокое
+    let quality = 2;
+    function resize() {
+        const w = innerWidth, h = innerHeight;
+        renderer.setPixelRatio(Math.min(devicePixelRatio, [0.75, 1, 1.5][quality]));
+        renderer.setSize(w, h);
+        const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+        target.setSize(size.x, size.y);
+        camera.aspect = w / h;
+        camera.fov = Math.max(40, THREE.MathUtils.radToDeg(2 * Math.atan(0.23 / camera.aspect)));
+        camera.updateProjectionMatrix();
+    }
+    function lowerQuality() {
+        if (quality === 0)
+            return;
+        quality--;
+        const s = [512, 512, 1024][quality];
+        sun.shadow.mapSize.set(s, s);
+        sun.shadow.map?.dispose();
+        sun.shadow.map = null; // пересоздать карту теней
+        resize();
+    }
+    addEventListener('resize', resize);
+    resize();
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+    function pick(e) {
+        ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+        ray.setFromCamera(ndc, camera);
+        return ray.intersectObjects([...plots, ...plants.filter((p) => p.visible)])
+            .map((h) => h.object.userData.i ?? plants.indexOf(h.object))[0] ?? null;
+    }
+    function render(state, t) {
+        state.plots.forEach((p, i) => {
+            const m = plants[i], k = progress(p);
+            m.visible = !!p.crop;
+            if (!p.crop)
+                return;
+            m.material.color.setHex(CROPS[p.crop].color);
+            m.scale.setScalar(0.35 + 0.65 * k);
+            m.position.y = 0.5 + (k >= 1 ? Math.abs(Math.sin(t * 3 + i)) * 0.25 : 0); // готовое подпрыгивает
+        });
+        hero.position.y = Math.sin(t * 1.5) * 0.08;
+        renderer.setRenderTarget(target);
+        renderer.render(scene, camera);
+        renderer.setRenderTarget(null);
+        renderer.render(post, postCam);
+    }
+    return { canvas: renderer.domElement, pick, render, lowerQuality };
+}
+
+
+
+
+const tg = window.Telegram?.WebApp;
+tg?.ready();
+tg?.expand();
+const state = load();
+const scene = createScene();
+const hud = document.getElementById('hud'), bar = document.getElementById('bar');
+let selected = 'algae';
+for (const id of Object.keys(CROPS)) {
+    const b = document.createElement('button');
+    b.textContent = `${CROPS[id].name} · ${CROPS[id].cost}`;
+    b.setAttribute('aria-pressed', String(id === selected));
+    b.onclick = () => {
+        selected = id;
+        [...bar.children].forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+    };
+    bar.append(b);
+}
+scene.canvas.addEventListener('pointerdown', (e) => {
+    const i = scene.pick(e);
+    if (i !== null && tapPlot(state, i, selected))
+        tg?.HapticFeedback?.impactOccurred('light');
+    updateHud();
+});
+function updateHud() {
+    const ready = state.plots.filter((p) => progress(p) >= 1).length;
+    hud.textContent = `Пузырьград · монеты: ${state.coins} · готово: ${ready}`;
+}
+// Игровой цикл: не чаще 60 кадров, авто-понижение качества
+const FRAME = 1000 / 60;
+let last = 0, acc = 0, frames = 0, hudAt = 0;
+function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = now - last;
+    if (dt < FRAME - 1)
+        return;
+    last = now;
+    uTime.value = now / 1000;
+    scene.render(state, uTime.value);
+    if (now - hudAt > 500) {
+        hudAt = now;
+        updateHud();
+    }
+    if (dt < 250) {
+        acc += dt;
+        frames++;
+    } // паузы вкладки не учитываем
+    if (frames >= 120) {
+        if (acc / frames > 24)
+            scene.lowerQuality();
+        acc = frames = 0;
+    }
+}
+requestAnimationFrame(loop);
+document.addEventListener('visibilitychange', () => { if (document.hidden)
+    save(state); });
+
+</script>
+</body>
+</html>

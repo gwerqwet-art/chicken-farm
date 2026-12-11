@@ -175,17 +175,32 @@
         .slot-name { font-size: 11px; font-weight: 700; color: var(--text-muted); }
         .upgrade-arrow-middle { width: 40px; height: 40px; background: rgba(0, 60, 100, 0.7); border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 20px; color: var(--primary); border: 1px solid rgba(255,204,0,0.3); }
 
-        .slider-container { width: 100%; margin-bottom: 15px; padding: 0 10px; }
-        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; height: 20px; }
-        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 8px; cursor: pointer; background: rgba(0,30,60,0.9); border-radius: 4px; }
-        input[type=range]::-webkit-slider-thumb { height: 24px; width: 24px; border-radius: 50%; background: var(--primary); cursor: pointer; -webkit-appearance: none; margin-top: -8px; box-shadow: 0 0 10px var(--primary); }
+        .bet-row { display:flex; gap:10px; margin-bottom:20px; }
+        .bet-row input { flex:1; padding:15px; background:rgba(0,60,100,0.7); border:1px solid rgba(255,204,0,0.3); color:var(--primary); border-radius:14px; text-align:center; font-size:18px; font-weight:700; outline:none; box-shadow: inset 0 0 10px rgba(0,0,0,0.5); }
+        .bet-row button { flex:1; }
 
         .inventory-grid { display: flex; flex-wrap: wrap; margin: 0 -5px; }
-        .inv-item { width: 25%; padding: 0 5px; box-sizing: border-box; margin-bottom: 10px; text-align: center; cursor: pointer; }
-        .inv-inner { border-radius: 12px; padding: 8px 0; border: 2px solid transparent; transition: all 0.2s; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 65px; position: relative; background: rgba(0, 60, 100, 0.7); overflow: hidden; }
+        .inv-item { width: 50%; padding: 0 5px; box-sizing: border-box; margin-bottom: 10px; }
+        .inv-inner { border-radius: 12px; padding: 8px; border: 2px solid transparent; transition: all 0.2s; display: flex; align-items: center; gap: 8px; height: 70px; position: relative; background: rgba(0, 60, 100, 0.7); overflow: hidden; cursor: pointer; }
         .inv-inner.selected { border-color: var(--primary); box-shadow: var(--glow-primary); }
-        .inv-icon { height: 40px; width: 40px; display: flex; justify-content: center; align-items: center; border-radius: 6px; overflow: hidden; }
-        .inv-price-tag { position: absolute; bottom: 2px; right: 2px; background: rgba(0,0,0,0.8); color: var(--primary); font-size: 8px; padding: 2px 4px; border-radius: 4px; z-index: 2; }
+        .inv-icon { height: 50px; width: 50px; flex-shrink: 0; display: flex; justify-content: center; align-items: center; border-radius: 8px; overflow: hidden; }
+        .inv-info { flex: 1; min-width: 0; text-align: left; }
+        .inv-name { font-size: 10px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .inv-price { font-size: 10px; color: var(--primary); font-weight: 700; margin-bottom: 4px; }
+        .sell-btn { background: var(--error); color: #fff; border: none; padding: 4px 8px; border-radius: 6px; font-size: 9px; font-weight: 700; cursor: pointer; text-transform: uppercase; letter-spacing: 0.5px; }
+        .sell-btn:active { transform: scale(0.95); }
+        .sell-btn:disabled { background: #555; cursor: not-allowed; }
+
+        .target-title { text-align:left; margin:20px 0 10px 0; font-size:15px; color:#fff; font-weight:900; }
+        .target-grid { display: flex; flex-wrap: wrap; margin: 0 -5px; }
+        .target-item { width: 25%; padding: 0 5px; box-sizing: border-box; margin-bottom: 10px; }
+        .target-inner { background: rgba(0, 60, 100, 0.7); border-radius: 12px; padding: 8px 4px; text-align: center; border: 2px solid transparent; cursor: pointer; height: 100px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+        .target-inner.selected { border-color: var(--primary); box-shadow: var(--glow-primary); }
+        .target-icon { width: 50px; height: 50px; border-radius: 8px; overflow: hidden; margin-bottom: 4px; }
+        .target-name { font-size: 9px; font-weight: 700; color:#fff; line-height:1.1; margin-bottom:2px; }
+        .target-price { font-size: 9px; color: var(--primary); font-weight:700; }
+        .target-chance { font-size: 9px; color: var(--text-muted); font-weight:700; }
+        .target-inner.disabled { opacity: 0.35; cursor: not-allowed; }
     </style>
 </head>
 <body>
@@ -222,27 +237,24 @@
         <h2 style="text-align:center; font-weight:900; letter-spacing:1px; margin-bottom: 20px; color:#fff;">Апгрейдер</h2>
         <div class="upgrade-container">
             <div class="upgrade-circle-wrapper">
-                <div class="upgrade-circle" id="upgrade-circle"><div class="upgrade-inner"><div class="upgrade-percent" id="upgrade-percent">50%</div><div class="upgrade-label">Шанс</div></div></div>
+                <div class="upgrade-circle" id="upgrade-circle"><div class="upgrade-inner"><div class="upgrade-percent" id="upgrade-percent">—</div><div class="upgrade-label">Шанс</div></div></div>
                 <div class="upgrade-arrow-spin" id="upgrade-arrow-spin"></div>
             </div>
-            <div class="slider-container">
-                <input type="range" id="chance-slider" min="10" max="90" value="50" oninput="updateChance()">
-                <div style="display:flex; justify-content:space-between; font-size:10px; color:#8ecae6; margin-top:5px;">
-                    <span>90% (x1.1)</span>
-                    <span>50% (x2.0)</span>
-                    <span>10% (x10.0)</span>
-                </div>
-            </div>
+
             <div class="upgrade-panel">
                 <div class="upgrade-slot" id="slot-item"><div class="slot-icon">?</div><div class="slot-name">Выберите</div></div>
                 <div class="upgrade-arrow-middle">➜</div>
                 <div class="upgrade-slot" id="slot-result"><div class="slot-icon">?</div><div class="slot-name">Цель</div></div>
             </div>
-            <div class="bet-row" style="display:flex; gap:10px; margin-bottom:20px;">
-                <input type="number" id="upgrade-price" value="0" readonly style="flex:1; padding:15px; background:rgba(0,60,100,0.7); border:1px solid rgba(255,204,0,0.3); color:var(--primary); border-radius:14px; text-align:center; font-size:18px; font-weight:700; outline:none; box-shadow: inset 0 0 10px rgba(0,0,0,0.5);">
-                <button class="action-btn" id="btn-upgrade" onclick="doUpgrade()" disabled style="flex:1;">Апгрейд</button>
+            <div class="bet-row">
+                <input type="text" id="upgrade-price" value="0 GRAM" readonly>
+                <button class="action-btn" id="btn-upgrade" onclick="doUpgrade()" disabled>Апгрейд</button>
             </div>
-            <h3 style="text-align:left; margin-bottom:10px; font-size:15px; color:#fff;">Инвентарь:</h3>
+
+            <h3 class="target-title">Выберите цель:</h3>
+            <div class="target-grid" id="target-grid"></div>
+
+            <h3 class="target-title">Ваш инвентарь:</h3>
             <div class="inventory-grid" id="inventory-grid"></div>
         </div>
     </div>
@@ -275,10 +287,13 @@
                 for (var i = 0; i < navs.length; i++) navs[i].className = 'nav-item';
                 navEl.className = 'nav-item active';
             }
-            if (screenId === 'upgrade') renderInventory();
+            if (screenId === 'upgrade') {
+                renderInventory();
+                renderTargets();
+                refreshUpgradeUI();
+            }
         }
 
-        // ===== ВСЕ 15 ПОДАРКОВ С КАРТИНКАМИ =====
         var giftData = [
             { id: 1, name: 'Toy Bear', price: 43, imageUrl: 'https://nft.fragment.com/gift/toybear-41771.large.jpg' },
             { id: 2, name: 'Astral Shard', price: 155, imageUrl: 'https://nft.fragment.com/gift/astralshard-2072.large.jpg' },
@@ -475,33 +490,69 @@
             }, 4200);
         }
 
+        // ===== АПГРЕЙДЕР =====
         var selectedIdx = null;
         var selectedTarget = null;
         var isUpg = false;
-        var currentUpgradeChance = 50;
-        var currentRewardPrice = 0;
 
         window.onload = function() {
             var arrow = document.getElementById('upgrade-arrow-spin');
-            arrow.style.transform = 'rotate(' + (currentUpgradeChance * 3.6) + 'deg)';
+            arrow.style.transform = 'rotate(0deg)';
         };
 
-        function updateChance() {
-            var slider = document.getElementById('chance-slider');
-            currentUpgradeChance = parseInt(slider.value);
-            document.getElementById('upgrade-percent').innerText = currentUpgradeChance + "%";
-            var circle = document.getElementById('upgrade-circle');
-            circle.style.background = 'conic-gradient(var(--primary) ' + currentUpgradeChance + '%, rgba(0,30,60,0.9) ' + currentUpgradeChance + '%)';
-            if (!isUpg) {
-                var arrow = document.getElementById('upgrade-arrow-spin');
-                arrow.style.transition = 'none';
-                arrow.style.transform = 'rotate(' + (currentUpgradeChance * 3.6) + 'deg)';
-            }
-            if (selectedIdx !== null) {
+        function calcChance(itemPrice, targetPrice) {
+            if (!targetPrice || targetPrice <= itemPrice) return 0;
+            var c = Math.floor(itemPrice / targetPrice * 100);
+            if (c < 1) c = 1;
+            if (c > 99) c = 99;
+            return c;
+        }
+
+        function refreshUpgradeUI() {
+            var chance = 0;
+            var reward = 0;
+
+            if (selectedIdx !== null && selectedTarget) {
                 var item = user.inventory[selectedIdx];
-                currentRewardPrice = Math.floor(item.basePrice * (100 / currentUpgradeChance));
-                document.getElementById('upgrade-price').value = currentRewardPrice + " GRAM";
+                if (item) {
+                    chance = calcChance(item.basePrice, selectedTarget.price);
+                    reward = selectedTarget.price;
+                }
             }
+
+            document.getElementById('upgrade-percent').innerText = chance > 0 ? (chance + '%') : '—';
+            var circle = document.getElementById('upgrade-circle');
+            if (chance > 0) {
+                circle.style.background = 'conic-gradient(var(--primary) ' + chance + '%, rgba(0,30,60,0.9) ' + chance + '%)';
+            } else {
+                circle.style.background = '#2c3e50';
+            }
+
+            var slotItem = document.getElementById('slot-item');
+            if (selectedIdx !== null && user.inventory[selectedIdx]) {
+                var it = user.inventory[selectedIdx];
+                slotItem.className = 'upgrade-slot filled';
+                slotItem.innerHTML = '<div class="slot-icon">' + giftImgHtml(it) + '</div><div class="slot-name">' + it.name + '</div>';
+            } else {
+                slotItem.className = 'upgrade-slot';
+                slotItem.innerHTML = '<div class="slot-icon">?</div><div class="slot-name">Выберите</div>';
+            }
+
+            var slotRes = document.getElementById('slot-result');
+            if (selectedTarget) {
+                slotRes.className = 'upgrade-slot filled';
+                slotRes.innerHTML = '<div class="slot-icon">' + giftImgHtml(selectedTarget) + '</div><div class="slot-name">' + selectedTarget.name + '</div>';
+            } else {
+                slotRes.className = 'upgrade-slot';
+                slotRes.innerHTML = '<div class="slot-icon">?</div><div class="slot-name">Цель</div>';
+            }
+
+            document.getElementById('upgrade-price').value = reward > 0 ? (reward + ' GRAM') : '0 GRAM';
+
+            var btn = document.getElementById('btn-upgrade');
+            var canUpgrade = selectedIdx !== null && selectedTarget && chance > 0;
+            btn.disabled = !canUpgrade || isUpg;
+            btn.innerText = isUpg ? 'Крутим...' : (chance > 0 ? 'Апгрейд (' + chance + '%)' : 'Апгрейд');
         }
 
         function renderInventory() {
@@ -512,72 +563,110 @@
                 return;
             }
             for (var i = 0; i < user.inventory.length; i++) {
-                var item = user.inventory[i];
-                var div = document.createElement('div');
-                div.className = 'inv-item';
-                var inner = document.createElement('div');
-                inner.className = 'inv-inner';
-                inner.innerHTML = '<div class="inv-icon">' + giftImgHtml(item) + '</div>';
-                var priceTag = document.createElement('div');
-                priceTag.className = 'inv-price-tag';
-                priceTag.innerText = item.basePrice;
-                inner.appendChild(priceTag);
-                div.appendChild(inner);
-                (function(index, el) {
-                    el.onclick = function() {
+                (function(index) {
+                    var item = user.inventory[index];
+                    var div = document.createElement('div');
+                    div.className = 'inv-item';
+                    var inner = document.createElement('div');
+                    inner.className = 'inv-inner' + (selectedIdx === index ? ' selected' : '');
+                    inner.innerHTML =
+                        '<div class="inv-icon">' + giftImgHtml(item) + '</div>' +
+                        '<div class="inv-info">' +
+                            '<div class="inv-name">' + item.name + '</div>' +
+                            '<div class="inv-price">' + item.basePrice + ' GRAM</div>' +
+                            '<button class="sell-btn">Продать</button>' +
+                        '</div>';
+                    inner.onclick = function(e) {
                         if (isUpg) return;
-                        var items = document.getElementsByClassName('inv-inner');
-                        for (var j = 0; j < items.length; j++) items[j].className = 'inv-inner';
-                        el.getElementsByClassName('inv-inner')[0].className = 'inv-inner selected';
+                        if (e.target.classList.contains('sell-btn')) return;
                         selectedIdx = index;
-                        var targetPrice = item.basePrice * (100 / currentUpgradeChance);
-                        var closestGift = giftData[0];
-                        var minDiff = Math.abs(giftData[0].price - targetPrice);
-                        for (var k = 1; k < giftData.length; k++) {
-                            var diff = Math.abs(giftData[k].price - targetPrice);
-                            if (diff < minDiff) { minDiff = diff; closestGift = giftData[k]; }
+                        if (selectedTarget) {
+                            var it = user.inventory[selectedIdx];
+                            if (!it || it.basePrice >= selectedTarget.price) {
+                                selectedTarget = null;
+                            }
                         }
-                        selectedTarget = closestGift;
-                        updateUpgradeUI();
+                        var all = document.getElementsByClassName('inv-inner');
+                        for (var j = 0; j < all.length; j++) all[j].className = 'inv-inner';
+                        inner.className = 'inv-inner selected';
+                        renderTargets();
+                        refreshUpgradeUI();
                     };
-                })(i, div);
-                grid.appendChild(div);
+                    inner.querySelector('.sell-btn').onclick = function(e) {
+                        e.stopPropagation();
+                        sellItem(index);
+                    };
+                    div.appendChild(inner);
+                    grid.appendChild(div);
+                })(i);
             }
         }
 
-        function updateUpgradeUI() {
-            if (selectedIdx === null) return;
-            var item = user.inventory[selectedIdx];
-            var slot = document.getElementById('slot-item');
-            slot.className = 'upgrade-slot filled';
-            slot.innerHTML = '<div class="slot-icon">' + giftImgHtml(item) + '</div><div class="slot-name">' + item.name + '</div>';
-            currentRewardPrice = Math.floor(item.basePrice * (100 / currentUpgradeChance));
-            var res = document.getElementById('slot-result');
-            res.className = 'upgrade-slot filled';
-            if (selectedTarget) {
-                res.innerHTML = '<div class="slot-icon">' + giftImgHtml(selectedTarget) + '</div><div class="slot-name">' + selectedTarget.name + '</div>';
-            } else {
-                res.innerHTML = '<div class="slot-icon" style="font-size:20px;">GRAM</div><div class="slot-name" style="color:#ffcc00; font-size:14px;">' + currentRewardPrice + '</div>';
+        function renderTargets() {
+            var grid = document.getElementById('target-grid');
+            grid.innerHTML = '';
+            for (var i = 0; i < giftData.length; i++) {
+                (function(gift) {
+                    var div = document.createElement('div');
+                    div.className = 'target-item';
+                    var inner = document.createElement('div');
+                    var isSelected = selectedTarget && selectedTarget.id === gift.id;
+                    var item = selectedIdx !== null ? user.inventory[selectedIdx] : null;
+                    var chance = item ? calcChance(item.basePrice, gift.price) : 0;
+                    var isDisabled = !item || item.basePrice >= gift.price;
+
+                    inner.className = 'target-inner' + (isSelected ? ' selected' : '') + (isDisabled ? ' disabled' : '');
+                    inner.innerHTML =
+                        '<div class="target-icon">' + giftImgHtml(gift) + '</div>' +
+                        '<div class="target-name">' + gift.name + '</div>' +
+                        '<div class="target-price">' + gift.price + ' GRAM</div>' +
+                        '<div class="target-chance">' + (item ? (isDisabled ? '—' : chance + '%') : '') + '</div>';
+                    inner.onclick = function() {
+                        if (isUpg) return;
+                        if (!item) { showToast("Сначала выберите предмет", "error"); return; }
+                        if (isDisabled) { showToast("Цель должна быть дороже предмета", "error"); return; }
+                        selectedTarget = gift;
+                        renderTargets();
+                        refreshUpgradeUI();
+                    };
+                    div.appendChild(inner);
+                    grid.appendChild(div);
+                })(giftData[i]);
             }
-            document.getElementById('upgrade-price').value = currentRewardPrice + " GRAM";
-            var btn = document.getElementById('btn-upgrade');
-            btn.disabled = false; btn.innerText = "Апгрейд (" + currentUpgradeChance + "%)";
+        }
+
+        function sellItem(index) {
+            if (isUpg) { showToast("Подождите окончания апгрейда", "error"); return; }
+            if (index < 0 || index >= user.inventory.length) return;
+            var item = user.inventory[index];
+            user.balance += item.basePrice;
+            updateBalance();
+            user.inventory.splice(index, 1);
+            if (selectedIdx === index) {
+                selectedIdx = null;
+                selectedTarget = null;
+            } else if (selectedIdx !== null && selectedIdx > index) {
+                selectedIdx--;
+            }
+            renderInventory();
+            renderTargets();
+            refreshUpgradeUI();
+            showToast("Продан: " + item.name + " за " + item.basePrice + " GRAM", "success");
         }
 
         function doUpgrade() {
             if (isUpg || selectedIdx === null || !selectedTarget) return;
             var item = user.inventory[selectedIdx];
-            if (item.basePrice >= selectedTarget.price) {
-                showToast("Цель должна быть дороже предмета!", "error");
-                return;
-            }
+            var chance = calcChance(item.basePrice, selectedTarget.price);
+            if (chance <= 0) { showToast("Цель должна быть дороже предмета!", "error"); return; }
+
             isUpg = true;
-            var btn = document.getElementById('btn-upgrade');
-            btn.disabled = true; btn.innerText = "Крутим...";
+            refreshUpgradeUI();
+
             var arrow = document.getElementById('upgrade-arrow-spin');
-            var sectorAngle = currentUpgradeChance * 3.6;
+            var sectorAngle = chance * 3.6;
             var randomSpins = (Math.floor(Math.random() * 4) + 3) * 360;
-            var success = Math.random() < (currentUpgradeChance / 100);
+            var success = Math.random() < (chance / 100);
             var targetAngle;
             if (success) {
                 targetAngle = randomSpins + (Math.random() * sectorAngle);
@@ -586,6 +675,7 @@
             }
             arrow.style.transition = 'transform 2s cubic-bezier(0.2,0.8,0.2,1)';
             arrow.style.transform = 'rotate(' + targetAngle + 'deg)';
+
             setTimeout(function() {
                 if (success) {
                     user.inventory.push({ id: selectedTarget.id, name: selectedTarget.name, basePrice: selectedTarget.price, imageUrl: selectedTarget.imageUrl });
@@ -596,20 +686,14 @@
                 user.inventory.splice(selectedIdx, 1);
                 selectedIdx = null;
                 selectedTarget = null;
-                renderInventory();
-                document.getElementById('slot-item').className = 'upgrade-slot';
-                document.getElementById('slot-item').innerHTML = '<div class="slot-icon">?</div><div class="slot-name">Выберите</div>';
-                document.getElementById('slot-result').className = 'upgrade-slot';
-                document.getElementById('slot-result').innerHTML = '<div class="slot-icon">?</div><div class="slot-name">Цель</div>';
-                document.getElementById('upgrade-price').value = "0";
-                btn.disabled = true; btn.innerText = "Апгрейд";
                 isUpg = false;
-                updateChance();
+                renderInventory();
+                renderTargets();
+                refreshUpgradeUI();
             }, 2000);
         }
 
         renderCases();
-        updateChance();
     </script>
 </body>
 </html>

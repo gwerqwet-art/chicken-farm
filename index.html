@@ -8,11 +8,12 @@
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { font-family: -apple-system, sans-serif; background: linear-gradient(180deg, #87ceeb 0%, #b5e7a0 40%, #7cb342 100%); height:100vh; overflow:hidden; color:#fff; user-select:none; touch-action:none; display:flex; flex-direction:column;}
   
-  .topbar { display:flex; gap:6px; padding:10px; z-index:20; }
-  .res { background: rgba(0,0,0,0.6); border-radius:20px; padding:4px 10px; display:flex; align-items:center; gap:5px; font-weight:700; font-size:14px; }
+  .topbar { display:flex; gap:6px; padding:10px; z-index:20; position:absolute; top:0; left:0; width:100%; pointer-events:none;}
+  .res { background: rgba(0,0,0,0.6); border-radius:20px; padding:4px 10px; display:flex; align-items:center; gap:5px; font-weight:700; font-size:14px; pointer-events:auto;}
   
-  .map-wrap { flex:1; position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; }
-  #map { position:relative; transform: rotateX(55deg) rotateZ(-45deg); transform-style: preserve-3d; }
+  /* Карта теперь больше экрана и ее можно двигать */
+  .map-wrap { flex:1; position:absolute; top:0; left:0; width:100%; height:100%; overflow:hidden; }
+  #map { position:absolute; transform-origin: center; transform: rotateX(55deg) rotateZ(-45deg); transform-style: preserve-3d; transition: transform 0.05s linear; }
   
   .tile { position:absolute; width:90px; height:90px; background:#7cb342; border:1px solid rgba(0,0,0,0.1); }
   .tile:nth-child(even) { background:#8bc34a; }
@@ -25,13 +26,14 @@
   .building .lvl { position:absolute; top:-6px; right:-6px; background:#ff9800; border:2px solid #fff; border-radius:50%; width:22px; height:22px; font-size:11px; font-weight:900; display:flex; align-items:center; justify-content:center; }
   .building .status { position:absolute; bottom:-12px; background: rgba(0,0,0,0.85); padding:3px 8px; border-radius:10px; font-size:10px; font-weight:700; white-space:nowrap; }
   
-  .bottombar { display:flex; background:rgba(0,0,0,0.7); padding:8px; gap:6px; z-index:20; }
+  .bottombar { display:flex; background:rgba(0,0,0,0.7); padding:8px; gap:6px; z-index:20; position:absolute; bottom:0; width:100%; }
   .bbtn { flex:1; border:none; background:none; color:#fff; padding:10px 4px; display:flex; flex-direction:column; align-items:center; gap:3px; border-radius:10px; font-size:12px; font-weight:700; }
   .bbtn:active { background:rgba(255,255,255,0.2); }
   .bbtn .ic { font-size: 20px; }
   
-  #modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); align-items:center; justify-content:center; z-index:100; }
-  .box { background: #fff8e1; color:#3e2723; padding:20px; border-radius:20px; width:85%; max-width:340px; text-align:center; border: 3px solid #8d6e63; }
+  .modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); align-items:center; justify-content:center; z-index:100; }
+  .modal.open { display:flex; }
+  .box { background: #fff8e1; color:#3e2723; padding:20px; border-radius:20px; width:85%; max-width:340px; text-align:center; border: 3px solid #8d6e63; max-height:80vh; overflow-y:auto;}
   .box h2 { margin-bottom: 10px; font-size: 20px;}
   .box p { margin-bottom: 15px; font-size: 14px; color: #8d6e63;}
   .box button { padding:12px; margin-top:8px; border:none; background:#4caf50; color:#fff; font-size:15px; border-radius:12px; font-weight:bold; width:100%; box-shadow: 0 4px 0 #2e7d32; }
@@ -48,39 +50,78 @@
   <div class="res"><span>💎</span><span id="uiCry">10</span></div>
 </div>
 
-<div class="map-wrap">
+<div class="map-wrap" id="mapWrap">
   <div id="map"></div>
 </div>
 
 <div class="bottombar">
-  <button class="bbtn" onclick="alert('Магазин скоро появится!')"><span class="ic">🛒</span>Магазин</button>
-  <button class="bbtn" onclick="alert('Улучшения скоро!')"><span class="ic">⬆️</span>Улучшения</button>
+  <button class="bbtn" onclick="openShop()"><span class="ic">🛒</span>Магазин</button>
+  <button class="bbtn" onclick="openUpgrade()"><span class="ic">⬆️</span>Улучшения</button>
 </div>
 
-<div id="modal">
+<!-- Модалка Курятника -->
+<div class="modal" id="coopModal">
   <div class="box">
     <h2 id="mTitle">Курятник</h2>
     <p id="mText">Готово к сбору</p>
     <button onclick="collect()">Собрать яйца</button>
-    <button class="close" onclick="closeModal()">Закрыть</button>
+    <button class="close" onclick="closeModal('coopModal')">Закрыть</button>
+  </div>
+</div>
+
+<!-- Модалка Магазина -->
+<div class="modal" id="shopModal">
+  <div class="box">
+    <h2>🛒 Магазин</h2>
+    <p>Построить новый курятник</p>
+    <button onclick="buyCoop()">Построить (500 🪙)</button>
+    <button class="close" onclick="closeModal('shopModal')">Закрыть</button>
+  </div>
+</div>
+
+<!-- Модалка Улучшений -->
+<div class="modal" id="upModal">
+  <div class="box">
+    <h2>⬆️ Улучшения</h2>
+    <p>Ускорить производство яиц</p>
+    <button onclick="buySpeed()">Купить скорость (200 🪙)</button>
+    <button class="close" onclick="closeModal('upModal')">Закрыть</button>
   </div>
 </div>
 
 <script>
-  let coins = 500, eggs = [0, 0], currentCoop = 0;
+  let coins = 500, eggs = 0, speed = 1, currentCoop = 0;
+  // Массив для хранения всех построенных курятников (x, y)
+  let coops = [ { x: 1, y: 2, eggs: 0, lvl: 1 }, { x: 3, y: 1, eggs: 0, lvl: 1 } ];
   
-  // Настройки карты (5x5 клеток)
   const GRID = 5, TILE = 90, OFFSET = 160;
   const mapEl = document.getElementById('map');
-  
-  // Два наших курятника и их координаты (x, y)
-  const coops = [
-    { x: 1, y: 2 }, 
-    { x: 3, y: 1 }
-  ];
 
+  // --- ЛОГИКА ДВИЖЕНИЯ КАРТЫ (СВАЙП) ---
+  let isDragging = false, startX, startY, panX = 0, panY = 0;
+  const mapWrap = document.getElementById('mapWrap');
+  
+  mapWrap.addEventListener('pointerdown', e => {
+    isDragging = true;
+    startX = e.clientX - panX;
+    startY = e.clientY - panY;
+  });
+  mapWrap.addEventListener('pointermove', e => {
+    if (!isDragging) return;
+    panX = e.clientX - startX;
+    panY = e.clientY - startY;
+    updateMapTransform();
+  });
+  mapWrap.addEventListener('pointerup', () => isDragging = false);
+  mapWrap.addEventListener('pointercancel', () => isDragging = false);
+  
+  function updateMapTransform() {
+    // Сдвигаем карту по X и Y
+    mapEl.style.transform = `translate(${panX}px, ${panY}px) rotateX(55deg) rotateZ(-45deg)`;
+  }
+
+  // --- ОТРИСОВКА ---
   function isoPos(x, y) {
-    // Формула изометрии
     return { left: (x - y) * (TILE / 2) + OFFSET, top: (x + y) * (TILE / 4) + OFFSET / 2 };
   }
 
@@ -89,7 +130,7 @@
     mapEl.style.width = (GRID * TILE + OFFSET * 2) + 'px';
     mapEl.style.height = (GRID * TILE + OFFSET * 2) + 'px';
 
-    // Рисуем траву
+    // Трава
     for (let y = 0; y < GRID; y++) {
       for (let x = 0; x < GRID; x++) {
         const p = isoPos(x, y);
@@ -101,65 +142,94 @@
       }
     }
 
-    // Рисуем курятники
+    // Курятники
     coops.forEach((c, i) => {
       const p = isoPos(c.x, c.y);
       const div = document.createElement('div');
       div.className = 'building';
       div.style.left = p.left + 'px';
       div.style.top = p.top + 'px';
-      div.onclick = () => openModal(i);
+      // Чтобы клик по домику не срабатывал во время свайпа карты
+      div.onclick = (e) => { e.stopPropagation(); openCoop(i); };
       
       div.innerHTML = `
         <div class="body">
           <div class="emoji">🐔</div>
-          <div class="lvl">1</div>
-          <div class="status">${Math.floor(eggs[i])} 🥚</div>
+          <div class="lvl">${c.lvl}</div>
+          <div class="status">${Math.floor(c.eggs)} 🥚</div>
         </div>
       `;
       mapEl.appendChild(div);
     });
+    updateMapTransform(); // Применяем текущий сдвиг
   }
 
   function updateUI() {
     document.getElementById('uiCoins').innerText = Math.floor(coins);
-    document.getElementById('uiEggs').innerText = Math.floor(eggs[0] + eggs[1]);
-    document.getElementById('uiCry').innerText = "10";
+    document.getElementById('uiEggs').innerText = Math.floor(eggs);
     
     // Обновляем плашки на домиках
     const statuses = document.querySelectorAll('.status');
-    if(statuses.length === 2) {
-        statuses[0].innerText = Math.floor(eggs[0]) + " 🥚";
-        statuses[1].innerText = Math.floor(eggs[1]) + " 🥚";
-    }
+    coops.forEach((c, i) => {
+      if (statuses[i]) statuses[i].innerText = Math.floor(c.eggs) + " 🥚";
+    });
   }
 
-  // Яйца капают каждую секунду
+  // Производство яиц (зависит от скорости)
   setInterval(() => {
-    eggs[0] += 0.5; 
-    eggs[1] += 0.5;
+    coops.forEach(c => { c.eggs += 0.2 * speed; });
     updateUI();
   }, 1000);
 
-  function openModal(id) {
-    currentCoop = id;
-    document.getElementById('mTitle').innerText = "Курятник " + (id+1);
-    document.getElementById('mText').innerText = "Готово яиц: " + Math.floor(eggs[id]);
-    document.getElementById('modal').style.display = 'flex';
-  }
+  // --- МОДАЛКИ ---
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
-  function closeModal() { 
-    document.getElementById('modal').style.display = 'none'; 
+  // Курятник
+  function openCoop(i) {
+    currentCoop = i;
+    document.getElementById('mTitle').innerText = "Курятник " + (i+1) + " (Ур." + coops[i].lvl + ")";
+    document.getElementById('mText').innerText = "Готово яиц: " + Math.floor(coops[i].eggs);
+    openModal('coopModal');
   }
 
   function collect() {
-    let amount = Math.floor(eggs[currentCoop]);
-    if (amount === 0) return alert("Пока пусто, подожди!");
-    eggs[currentCoop] = 0;
-    coins += amount * 10;
-    updateUI(); 
-    closeModal(); 
-    alert("Собрано " + amount + " яиц!");
+    let amount = Math.floor(coops[currentCoop].eggs);
+    if (amount === 0) return alert("Пока пусто!");
+    coops[currentCoop].eggs = 0;
+    eggs += amount;
+    coins += amount * 5; // 1 яйцо = 5 монет
+    updateUI(); closeModal('coopModal');
+  }
+
+  // Магазин
+  function openShop() { openModal('shopModal'); }
+
+  function buyCoop() {
+    if (coins < 500) return alert("Мало монет! Нужно 500.");
+    if (coops.length >= 10) return alert("Максимум курятников!");
+    
+    // Ищем свободное место на карте (по сетке)
+    let newX = 1, newY = 1;
+    while(coops.some(c => c.x === newX && c.y === newY)) {
+        newX = Math.floor(Math.random() * 5);
+        newY = Math.floor(Math.random() * 5);
+    }
+    
+    coops.push({ x: newX, y: newY, eggs: 0, lvl: 1 });
+    coins -= 500;
+    renderMap(); updateUI(); closeModal('shopModal');
+  }
+
+  // Улучшения
+  function openUpgrade() { openModal('upModal'); }
+
+  function buySpeed() {
+    if (coins < 200) return alert("Мало монет! Нужно 200.");
+    coins -= 200;
+    speed += 0.5; // Ускоряем производство
+    updateUI(); closeModal('upModal');
+    alert("Скорость увеличена!");
   }
 
   let tg = window.Telegram?.WebApp; 

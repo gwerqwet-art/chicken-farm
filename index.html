@@ -18,6 +18,7 @@
             --error: #ff7675;
             --glow-primary: 0 0 20px rgba(255, 204, 0, 0.6);
             --glow-success: 0 0 20px rgba(0, 184, 148, 0.6);
+            --stars: #ffd700;
         }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
         body {
@@ -50,14 +51,17 @@
             text-shadow: var(--glow-primary);
             letter-spacing: 1px;
         }
+        .header-balances { display: flex; gap: 8px; align-items: center; }
         .balance {
             background: rgba(255,255,255,0.1);
             border: 2px solid rgba(255, 204, 0, 0.5);
-            padding: 8px 16px; border-radius: 20px;
-            font-weight: 700; font-size: 15px;
+            padding: 8px 12px; border-radius: 20px;
+            font-weight: 700; font-size: 13px;
             box-shadow: inset 0 0 10px rgba(0,0,0,0.3), 0 0 12px rgba(255,204,0,0.3);
+            white-space: nowrap;
         }
         .balance span { color: var(--primary); text-shadow: 0 0 10px rgba(255, 204, 0, 0.6); }
+        .balance.stars span { color: var(--stars); text-shadow: 0 0 10px rgba(255, 215, 0, 0.6); }
 
         .screen { display: none; padding: 20px; animation: fadeIn 0.3s ease; }
         .screen.active { display: block; }
@@ -84,6 +88,7 @@
             font-weight: 700; font-size: 14px; z-index: 100;
             opacity: 0; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
             pointer-events: none; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            max-width: 90vw; text-align: center;
         }
         .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
         .toast.success { border-color: var(--success); box-shadow: var(--glow-success); }
@@ -116,6 +121,7 @@
 
         .gift-img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; position: relative; z-index: 2; }
         .gift-fallback { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--text-muted); font-size: 10px; font-weight: 700; text-align: center; padding: 4px; position: relative; z-index: 2; }
+        .case-logo { width: 100%; height: 100%; object-fit: contain; position: relative; z-index: 2; padding: 8px; }
 
         .bg-arctic { background: linear-gradient(135deg, #2b5876 0%, #4e4376 100%); }
         .bg-snow { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); }
@@ -201,13 +207,30 @@
         .target-price { font-size: 9px; color: var(--primary); font-weight:700; }
         .target-chance { font-size: 9px; color: var(--text-muted); font-weight:700; }
         .target-inner.disabled { opacity: 0.35; cursor: not-allowed; }
+
+        .shop-grid { display: flex; flex-wrap: wrap; margin: 0 -6px; }
+        .shop-card { width: 50%; padding: 0 6px; box-sizing: border-box; margin-bottom: 12px; }
+        .shop-inner { background: rgba(0, 60, 100, 0.75); border: 2px solid rgba(255, 204, 0, 0.35); border-radius: 18px; padding: 18px 10px; text-align: center; cursor: pointer; transition: all 0.15s; position: relative; overflow: hidden; }
+        .shop-inner:active { transform: scale(0.97); }
+        .shop-inner.best { border-color: var(--primary); box-shadow: 0 0 20px rgba(255, 204, 0, 0.4); }
+        .shop-badge { position: absolute; top: 8px; right: -28px; background: var(--error); color: #fff; font-size: 9px; font-weight: 900; padding: 3px 30px; transform: rotate(35deg); letter-spacing: 1px; }
+        .shop-gram { font-size: 26px; font-weight: 900; color: var(--primary); text-shadow: 0 0 12px rgba(255,204,0,0.5); line-height: 1; }
+        .shop-gram-label { font-size: 10px; color: var(--text-muted); font-weight: 700; letter-spacing: 1px; margin-bottom: 10px; }
+        .shop-price { display: inline-flex; align-items: center; gap: 5px; background: rgba(255,215,0,0.15); border: 1px solid rgba(255,215,0,0.4); color: var(--stars); padding: 6px 14px; border-radius: 20px; font-size: 14px; font-weight: 900; }
+        .shop-bonus { font-size: 9px; color: var(--success); font-weight: 700; margin-top: 6px; min-height: 11px; }
+        .shop-title { text-align:center; font-size: 20px; font-weight: 900; margin-bottom: 5px; }
+        .shop-sub { text-align:center; font-size: 11px; color: var(--text-muted); margin-bottom: 20px; font-weight: 700; }
+        .shop-note { margin-top: 15px; font-size: 10px; color: var(--text-muted); text-align: center; line-height: 1.4; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 12px; }
     </style>
 </head>
 <body>
     <div id="toast" class="toast"></div>
     <div class="header">
         <span class="logo">SpongeBobUP</span>
-        <div class="balance">GRAM <span id="global-balance">1000</span></div>
+        <div class="header-balances">
+            <div class="balance">GRAM <span id="global-balance">0</span></div>
+            <div class="balance stars">⭐ <span id="global-stars">0</span></div>
+        </div>
     </div>
 
     <div id="screen-cases" class="screen active">
@@ -259,12 +282,54 @@
         </div>
     </div>
 
+    <div id="screen-shop" class="screen">
+        <h2 class="shop-title">Магазин GRAM</h2>
+        <div class="shop-sub">Пополните баланс за Telegram Stars ⭐</div>
+        <div class="shop-grid" id="shop-grid"></div>
+        <div class="shop-note">
+            Это демо-магазин. Звёзды начисляются виртуально, реальные Telegram Stars не списываются.<br>
+            Прогресс автоматически сохраняется в браузере.
+        </div>
+    </div>
+
     <div class="bottom-nav">
         <div class="nav-item active" onclick="switchScreen('cases', this)"><span class="icon">🎁</span>Кейсы</div>
         <div class="nav-item" onclick="switchScreen('upgrade', this)"><span class="icon">📈</span>Апгрейд</div>
+        <div class="nav-item" onclick="switchScreen('shop', this)"><span class="icon">🛒</span>Магазин</div>
     </div>
 
     <script>
+        // ===== СОХРАНЕНИЕ =====
+        var STORAGE_KEY = 'spongebobup_save_v1';
+
+        function defaultUser() {
+            return { balance: 1000, stars: 50, inventory: [] };
+        }
+
+        function loadUser() {
+            try {
+                var raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return defaultUser();
+                var data = JSON.parse(raw);
+                if (!data || typeof data !== 'object') return defaultUser();
+                return {
+                    balance: typeof data.balance === 'number' ? data.balance : 1000,
+                    stars: typeof data.stars === 'number' ? data.stars : 50,
+                    inventory: Array.isArray(data.inventory) ? data.inventory : []
+                };
+            } catch (e) {
+                return defaultUser();
+            }
+        }
+
+        function saveUser() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(user));
+            } catch (e) { /* ignore */ }
+        }
+
+        var user = loadUser();
+
         var toastTimer = null;
         function showToast(msg, type) {
             var el = document.getElementById('toast');
@@ -274,9 +339,10 @@
             toastTimer = setTimeout(function() { el.className = 'toast'; }, 2500);
         }
 
-        var user = { balance: 1000, inventory: [] };
-        function updateBalance() { document.getElementById('global-balance').innerText = user.balance; }
-        updateBalance();
+        function updateBalance() {
+            document.getElementById('global-balance').innerText = user.balance;
+            document.getElementById('global-stars').innerText = user.stars;
+        }
 
         function switchScreen(screenId, navEl) {
             var screens = document.getElementsByClassName('screen');
@@ -292,6 +358,43 @@
                 renderTargets();
                 refreshUpgradeUI();
             }
+            if (screenId === 'shop') renderShop();
+        }
+
+        // ===== ЛОГОТИПЫ КЕЙСОВ (SVG data-URI) =====
+        // Рисует уникальную иконку кейса: градиентный сундук + символ + название
+        function caseIconSvg(color1, color2, symbol, label) {
+            var svg =
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
+                    '<defs>' +
+                        '<linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+                            '<stop offset="0%" stop-color="' + color1 + '"/>' +
+                            '<stop offset="100%" stop-color="' + color2 + '"/>' +
+                        '</linearGradient>' +
+                        '<linearGradient id="lid" x1="0" y1="0" x2="0" y2="1">' +
+                            '<stop offset="0%" stop-color="' + color1 + '"/>' +
+                            '<stop offset="100%" stop-color="' + color2 + '"/>' +
+                        '</linearGradient>' +
+                        '<filter id="glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
+                    '</defs>' +
+                    // тень
+                    '<ellipse cx="60" cy="108" rx="42" ry="7" fill="rgba(0,0,0,0.45)"/>' +
+                    // корпус
+                    '<rect x="18" y="52" width="84" height="52" rx="8" fill="url(#g)" stroke="#ffcc00" stroke-width="3"/>' +
+                    // крышка
+                    '<rect x="14" y="34" width="92" height="24" rx="7" fill="url(#lid)" stroke="#ffcc00" stroke-width="3"/>' +
+                    // замок
+                    '<rect x="52" y="64" width="16" height="18" rx="3" fill="#ffcc00" stroke="#0a2a4a" stroke-width="2"/>' +
+                    '<circle cx="60" cy="72" r="2.5" fill="#0a2a4a"/>' +
+                    // вертикальные линии
+                    '<line x1="60" y1="34" x2="60" y2="58" stroke="#ffcc00" stroke-width="2" opacity="0.7"/>' +
+                    '<line x1="60" y1="82" x2="60" y2="104" stroke="#ffcc00" stroke-width="2" opacity="0.7"/>' +
+                    // символ-подарок
+                    '<text x="60" y="30" font-size="22" text-anchor="middle" filter="url(#glow)">' + symbol + '</text>' +
+                    // подпись
+                    '<text x="60" y="118" font-size="9" font-family="Arial, sans-serif" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="1">' + label + '</text>' +
+                '</svg>';
+            return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
         }
 
         var giftData = [
@@ -313,66 +416,105 @@
         ];
 
         var casesList = [
-            { id: 1, name: 'Арктика', price: 110, bg: 'bg-arctic', drop: [
+            { id: 1, name: 'Арктика', price: 110, bg: 'bg-arctic',
+              logo: caseIconSvg('#2b5876', '#4e4376', '❄️', 'ARCTIC'),
+              drop: [
                 { item: giftData[12], weight: 9000 }, { item: giftData[3], weight: 900 },
                 { item: giftData[0], weight: 90 }, { item: giftData[8], weight: 10 }
             ]},
-            { id: 2, name: 'Снег', price: 220, bg: 'bg-snow', drop: [
+            { id: 2, name: 'Снег', price: 220, bg: 'bg-snow',
+              logo: caseIconSvg('#1e3c72', '#2a5298', '🌨️', 'SNOW'),
+              drop: [
                 { item: giftData[3], weight: 8000 }, { item: giftData[0], weight: 1500 },
                 { item: giftData[4], weight: 400 }, { item: giftData[9], weight: 100 }
             ]},
-            { id: 3, name: 'Санта', price: 230, bg: 'bg-santa', drop: [
+            { id: 3, name: 'Санта', price: 230, bg: 'bg-santa',
+              logo: caseIconSvg('#ff416c', '#ff4b2b', '🎅', 'SANTA'),
+              drop: [
                 { item: giftData[0], weight: 8000 }, { item: giftData[4], weight: 1500 },
                 { item: giftData[5], weight: 400 }, { item: giftData[10], weight: 100 }
             ]},
-            { id: 4, name: 'Леденцы', price: 260, bg: 'bg-candy', drop: [
+            { id: 4, name: 'Леденцы', price: 260, bg: 'bg-candy',
+              logo: caseIconSvg('#f12711', '#f5af19', '🍬', 'CANDY'),
+              drop: [
                 { item: giftData[4], weight: 8000 }, { item: giftData[5], weight: 1500 },
                 { item: giftData[6], weight: 400 }, { item: giftData[11], weight: 100 }
             ]},
-            { id: 5, name: 'Ёлка', price: 330, bg: 'bg-tree', drop: [
+            { id: 5, name: 'Ёлка', price: 330, bg: 'bg-tree',
+              logo: caseIconSvg('#11998e', '#38ef7d', '🎄', 'TREE'),
+              drop: [
                 { item: giftData[5], weight: 8000 }, { item: giftData[6], weight: 1500 },
                 { item: giftData[7], weight: 400 }, { item: giftData[1], weight: 100 }
             ]},
-            { id: 6, name: 'Снежная королева', price: 440, bg: 'bg-queen', drop: [
+            { id: 6, name: 'Снежная королева', price: 440, bg: 'bg-queen',
+              logo: caseIconSvg('#4e54c8', '#8f94fb', '👑', 'QUEEN'),
+              drop: [
                 { item: giftData[6], weight: 8000 }, { item: giftData[7], weight: 1500 },
                 { item: giftData[8], weight: 400 }, { item: giftData[2], weight: 100 }
             ]},
-            { id: 7, name: 'Метель', price: 460, bg: 'bg-blizzard', drop: [
+            { id: 7, name: 'Метель', price: 460, bg: 'bg-blizzard',
+              logo: caseIconSvg('#8e2de2', '#4a00e0', '🌪️', 'BLIZZARD'),
+              drop: [
                 { item: giftData[7], weight: 8000 }, { item: giftData[8], weight: 1500 },
                 { item: giftData[9], weight: 400 }, { item: giftData[1], weight: 100 }
             ]},
-            { id: 8, name: 'Лёд', price: 650, bg: 'bg-ice', drop: [
+            { id: 8, name: 'Лёд', price: 650, bg: 'bg-ice',
+              logo: caseIconSvg('#00b4db', '#0083b0', '🧊', 'ICE'),
+              drop: [
                 { item: giftData[8], weight: 8000 }, { item: giftData[9], weight: 1500 },
                 { item: giftData[10], weight: 400 }, { item: giftData[2], weight: 100 }
             ]},
-            { id: 9, name: 'Зима', price: 1100, bg: 'bg-winter', drop: [
+            { id: 9, name: 'Зима', price: 1100, bg: 'bg-winter',
+              logo: caseIconSvg('#606c88', '#3f4c6b', '⛄', 'WINTER'),
+              drop: [
                 { item: giftData[9], weight: 8000 }, { item: giftData[10], weight: 1500 },
                 { item: giftData[11], weight: 400 }, { item: giftData[1], weight: 100 }
             ]},
-            { id: 10, name: 'GTA VI', price: 2500, bg: 'bg-gta', drop: [
+            { id: 10, name: 'GTA VI', price: 2500, bg: 'bg-gta',
+              logo: caseIconSvg('#ff9a9e', '#fecfef', '🚗', 'GTA VI'),
+              drop: [
                 { item: giftData[10], weight: 8000 }, { item: giftData[11], weight: 1500 },
                 { item: giftData[12], weight: 400 }, { item: giftData[2], weight: 100 }
             ]},
-            { id: 11, name: 'Новый год', price: 5000, bg: 'bg-ny', drop: [
+            { id: 11, name: 'Новый год', price: 5000, bg: 'bg-ny',
+              logo: caseIconSvg('#fdcb6e', '#e17055', '🎆', 'NEW YEAR'),
+              drop: [
                 { item: giftData[11], weight: 8000 }, { item: giftData[12], weight: 1500 },
                 { item: giftData[13], weight: 400 }, { item: giftData[2], weight: 100 }
             ]},
-            { id: 12, name: 'Космос', price: 7500, bg: 'bg-space', drop: [
+            { id: 12, name: 'Космос', price: 7500, bg: 'bg-space',
+              logo: caseIconSvg('#000000', '#434343', '🚀', 'SPACE'),
+              drop: [
                 { item: giftData[13], weight: 8000 }, { item: giftData[14], weight: 1500 },
                 { item: giftData[0], weight: 400 }, { item: giftData[2], weight: 100 }
             ]},
-            { id: 13, name: 'Неон', price: 10000, bg: 'bg-neon', drop: [
+            { id: 13, name: 'Неон', price: 10000, bg: 'bg-neon',
+              logo: caseIconSvg('#fc466b', '#3f5efb', '💡', 'NEON'),
+              drop: [
                 { item: giftData[14], weight: 8000 }, { item: giftData[0], weight: 1500 },
                 { item: giftData[1], weight: 400 }, { item: giftData[2], weight: 100 }
             ]},
-            { id: 14, name: 'Токсик', price: 15000, bg: 'bg-toxic', drop: [
+            { id: 14, name: 'Токсик', price: 15000, bg: 'bg-toxic',
+              logo: caseIconSvg('#11998e', '#38ef7d', '☢️', 'TOXIC'),
+              drop: [
                 { item: giftData[0], weight: 8000 }, { item: giftData[1], weight: 1500 },
                 { item: giftData[2], weight: 400 }, { item: giftData[3], weight: 100 }
             ]},
-            { id: 15, name: 'Огонь', price: 20000, bg: 'bg-fire', drop: [
+            { id: 15, name: 'Огонь', price: 20000, bg: 'bg-fire',
+              logo: caseIconSvg('#f12711', '#f5af19', '🔥', 'FIRE'),
+              drop: [
                 { item: giftData[1], weight: 8000 }, { item: giftData[2], weight: 1500 },
                 { item: giftData[3], weight: 400 }, { item: giftData[4], weight: 100 }
             ]}
+        ];
+
+        var shopPackages = [
+            { gram: 500,   stars: 50,   bonus: '' },
+            { gram: 1200,  stars: 100,  bonus: '+20% бонус' },
+            { gram: 3000,  stars: 200,  bonus: '+50% бонус', best: true },
+            { gram: 7000,  stars: 400,  bonus: '+75% бонус' },
+            { gram: 15000, stars: 750,  bonus: '+100% бонус' },
+            { gram: 40000, stars: 1500, bonus: '+150% бонус' }
         ];
 
         var currentCase = null;
@@ -398,11 +540,10 @@
                 div.onclick = (function(caseObj) {
                     return function() { openCasePage(caseObj); };
                 })(c);
-                var mainGift = c.drop[c.drop.length - 1].item;
                 div.innerHTML =
                     '<div class="case-inner">' +
                         '<div class="case-icon-wrap ' + c.bg + '">' +
-                            giftImgHtml(mainGift) +
+                            '<img class="case-logo" src="' + c.logo + '" alt="' + c.name + '">' +
                         '</div>' +
                         '<div class="case-name">' + c.name + '</div>' +
                         '<div class="case-price">' + c.price + ' GRAM</div>' +
@@ -446,9 +587,9 @@
 
         function spinRoulette() {
             if (isOpening || !currentCase) return;
-            if (user.balance < currentCase.price) { showToast("Мало средств", "error"); return; }
+            if (user.balance < currentCase.price) { showToast("Мало GRAM. Пополните в магазине.", "error"); return; }
             isOpening = true;
-            user.balance -= currentCase.price; updateBalance();
+            user.balance -= currentCase.price; updateBalance(); saveUser();
             var btn = document.getElementById('btn-detail-open');
             btn.disabled = true; btn.innerText = "Открываем...";
             var track = document.getElementById('roulette-track');
@@ -483,6 +624,7 @@
             }, 50);
             setTimeout(function() {
                 user.inventory.push({ id: finalItem.id, name: finalItem.name, basePrice: finalItem.price, imageUrl: finalItem.imageUrl });
+                saveUser();
                 showToast("Выпал: " + finalItem.name, "success");
                 btn.innerText = "Открыть за " + currentCase.price + " GRAM";
                 btn.disabled = false;
@@ -498,6 +640,8 @@
         window.onload = function() {
             var arrow = document.getElementById('upgrade-arrow-spin');
             arrow.style.transform = 'rotate(0deg)';
+            updateBalance();
+            renderCases();
         };
 
         function calcChance(itemPrice, targetPrice) {
@@ -648,6 +792,7 @@
             } else if (selectedIdx !== null && selectedIdx > index) {
                 selectedIdx--;
             }
+            saveUser();
             renderInventory();
             renderTargets();
             refreshUpgradeUI();
@@ -687,13 +832,69 @@
                 selectedIdx = null;
                 selectedTarget = null;
                 isUpg = false;
+                saveUser();
                 renderInventory();
                 renderTargets();
                 refreshUpgradeUI();
             }, 2000);
         }
 
+        // ===== МАГАЗИН =====
+        function renderShop() {
+            var grid = document.getElementById('shop-grid');
+            grid.innerHTML = '';
+            for (var i = 0; i < shopPackages.length; i++) {
+                (function(pkg) {
+                    var div = document.createElement('div');
+                    div.className = 'shop-card';
+                    var inner = document.createElement('div');
+                    inner.className = 'shop-inner' + (pkg.best ? ' best' : '');
+                    inner.innerHTML =
+                        (pkg.best ? '<div class="shop-badge">TOP</div>' : '') +
+                        '<div class="shop-gram">' + pkg.gram + '</div>' +
+                        '<div class="shop-gram-label">GRAM</div>' +
+                        '<div class="shop-price">⭐ ' + pkg.stars + '</div>' +
+                        '<div class="shop-bonus">' + (pkg.bonus || '') + '</div>';
+                    inner.onclick = function() { buyPackage(pkg); };
+                    div.appendChild(inner);
+                    grid.appendChild(div);
+                })(shopPackages[i]);
+            }
+        }
+
+        function buyPackage(pkg) {
+            if (user.stars < pkg.stars) {
+                showToast("Недостаточно звёзд ⭐. Нажмите «Получить звёзды» ниже.", "error");
+                return;
+            }
+            user.stars -= pkg.stars;
+            user.balance += pkg.gram;
+            updateBalance();
+            saveUser();
+            showToast("+" + pkg.gram + " GRAM за " + pkg.stars + " ⭐", "success");
+        }
+
+        function addFreeStars() {
+            user.stars += 100;
+            updateBalance();
+            saveUser();
+            showToast("+100 ⭐ (демо)", "success");
+        }
+
+        // ===== СТАРТ =====
         renderCases();
+        updateBalance();
+        var note = document.querySelector('.shop-note');
+        if (note) {
+            var btn = document.createElement('button');
+            btn.className = 'action-btn';
+            btn.style.marginTop = '15px';
+            btn.style.fontSize = '13px';
+            btn.style.padding = '12px';
+            btn.innerText = 'Получить 100 ⭐ (демо)';
+            btn.onclick = addFreeStars;
+            note.parentNode.insertBefore(btn, note.nextSibling);
+        }
     </script>
 </body>
 </html>
